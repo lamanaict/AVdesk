@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AV Control System — Multi-Room 4K Streaming</title>
+<style>
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface-2: #1f2937;
+  --surface-3: #374151;
+  --border: #1e293b;
+  --border-active: #3b82f6;
+  --text: #f1f5f9;
+  --text-dim: #94a3b8;
+  --text-muted: #64748b;
+  --blue: #2563eb;
+  --blue-glow: rgba(37,99,235,0.3);
+  --green: #059669;
+  --green-glow: rgba(5,150,105,0.3);
+  --violet: #7c3aed;
+  --violet-glow: rgba(124,58,237,0.3);
+  --orange: #ea580c;
+  --orange-glow: rgba(234,88,12,0.3);
+  --cyan: #06b6d4;
+  --cyan-glow: rgba(6,182,212,0.3);
+  --red: #dc2626;
+  --amber: #f59e0b;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── TOP BAR ─── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.topbar-left { display: flex; align-items: center; gap: 16px; }
+.topbar-logo {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.3px;
+}
+.topbar-logo span { color: var(--blue); }
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: background 0.3s;
+}
+.status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green-glow); }
+.status-dot.error { background: var(--red); }
+
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.master-power-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--surface-3);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.master-power-btn:hover { border-color: var(--blue); color: var(--text); }
+.master-power-btn.all-on { border-color: var(--green); color: var(--green); background: rgba(5,150,105,0.1); }
+.scanner-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--surface-3);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.scanner-btn:hover { border-color: var(--violet); color: var(--text); }
+.scanner-btn.scanning { border-color: var(--orange); color: var(--orange); }
+
+/* ─── LAYOUT ─── */
+.main-layout {
+  display: flex;
+  height: calc(100vh - 49px);
+}
+.diagram-area {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.control-sidebar {
+  width: 340px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  transition: transform 0.3s;
+  display: flex;
+  flex-direction: column;
+}
+.control-sidebar.hidden { transform: translateX(340px); }
+
+/* ─── BLUEPRINT DIAGRAM ─── */
+.diagram {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 780px;
+}
+
+/* Section blocks */
+.d-section {
+  width: 100%;
+  max-width: 960px;
+}
+.d-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.d-section-tag {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.d-section-line { flex: 1; height: 1px; background: var(--border); }
+.d-section-body {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 18px;
+}
+
+/* Flow connectors */
+.d-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 1px 0;
+}
+.d-flow-label {
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  padding: 1px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin-bottom: 2px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.d-flow-line { width: 1.5px; height: 16px; background: var(--surface-3); }
+.d-flow-head {
+  width: 0; height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--surface-3);
+}
+
+/* Tag colors */
+.tag-control { background: var(--blue); color: #fff; }
+.tag-data    { background: var(--violet); color: #fff; }
+.tag-rooms   { background: var(--green); color: #fff; }
+.tag-audio   { background: var(--orange); color: #fff; }
+
+/* ─── CONTROL PLANE ROW ─── */
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+.device-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.device-label {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.3;
+}
+.link-col {
+  padding: 0 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.link-label {
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--blue);
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* ─── SERVER BOX ─── */
+.server-box {
+  background: var(--surface-2);
+  border: 1px solid var(--surface-3);
+  border-radius: 8px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 340px;
+}
+.server-info { flex: 1; }
+.server-name { font-size: 11px; font-weight: 700; color: var(--text); }
+.server-role { font-size: 9px; color: var(--text-muted); margin-top: 1px; }
+.server-badges { display: flex; gap: 5px; }
+.sb {
+  font-size: 9px; font-weight: 700;
+  padding: 2px 7px; border-radius: 3px;
+}
+.sb-4k { background: #f59e0b; color: #fff; }
+.sb-p  { background: #ea580c; color: #fff; }
+
+/* ─── SWITCH BOX ─── */
+.switch-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 24px;
+  background: var(--surface);
+  min-width: 260px;
+  justify-content: center;
+}
+.switch-name { font-size: 10px; font-weight: 700; color: var(--text); }
+.switch-detail { font-size: 8px; color: var(--text-muted); }
+
+/* ─── ETHERNET LANES ─── */
+.eth-lanes {
+  display: flex;
+  gap: 0;
+  width: 100%;
+  justify-content: center;
+  margin-top: 0;
+}
+.eth-lane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  max-width: 160px;
+}
+.eth-wire {
+  width: 2.5px; height: 24px; border-radius: 2px;
+}
+.eth-label { font-size: 7px; font-weight: 600; color: var(--text-muted); margin-top: 2px; }
+
+/* ─── ROOMS ─── */
+.rooms-layout {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.sync-group {
+  border: 1.5px dashed var(--green);
+  border-radius: 8px;
+  padding: 10px;
+  background: rgba(5,150,105,0.05);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sync-tag {
+  position: absolute;
+  top: -8px; left: 8px;
+  background: var(--green);
+  color: #fff;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+.indie-rooms {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+/* ─── ROOM CARD ─── */
+.room-card {
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 8px 8px;
+  background: var(--surface);
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.room-card:hover { border-color: var(--border-active); box-shadow: 0 0 12px var(--blue-glow); }
+.room-card.selected { border-color: var(--blue); box-shadow: 0 0 16px var(--blue-glow); }
+.room-card.off { opacity: 0.45; }
+.room-card.on { opacity: 1; }
+
+/* Power indicator dot */
+.room-power-dot {
+  position: absolute;
+  top: 6px; right: 6px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.room-card.on .room-power-dot {
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green-glow);
+}
+
+.room-num { font-size: 9px; font-weight: 800; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; }
+
+/* TV icon */
+.tv-icon { width: 62px; height: 40px; flex-shrink: 0; }
+
+.source-display {
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Mini audio chain in room card */
+.mini-audio {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  justify-content: center;
+  border-top: 1px dashed var(--border);
+  padding-top: 5px;
+}
+.mini-audio-item { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.mini-audio-icon { width: 18px; height: 18px; }
+.mini-audio-label { font-size: 6px; font-weight: 600; color: var(--text-muted); }
+
+/* Volume mini bar */
+.mini-vol-bar {
+  width: 40px;
+  height: 3px;
+  background: var(--surface-3);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 1px;
+}
+.mini-vol-fill {
+  height: 100%;
+  background: var(--cyan);
+  border-radius: 2px;
+  transition: width 0.3s;
+}
+
+/* ─── AUDIO RETURN ─── */
+.audio-return-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.mic-hint {
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--orange);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+.mic-arrows { display: flex; gap: 90px; justify-content: center; margin: 4px 0; }
+.mic-arrow-col { display: flex; flex-direction: column; align-items: center; }
+.mic-dashed {
+  width: 1px; height: 18px;
+  background: repeating-linear-gradient(to bottom, var(--orange) 0, var(--orange) 3px, transparent 3px, transparent 6px);
+}
+.mic-head {
+  width: 0; height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--orange);
+}
+.central-return-box {
+  border: 1.5px solid var(--orange);
+  border-radius: 8px;
+  padding: 10px 28px;
+  text-align: center;
+  background: rgba(234,88,12,0.06);
+  margin-top: 3px;
+  min-width: 340px;
+}
+.central-return-title { font-size: 10px; font-weight: 700; color: #c2410c; }
+.central-return-sub { font-size: 8px; color: var(--orange); margin-top: 1px; }
+
+/* ─── SIDEBAR ─── */
+.sidebar-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sidebar-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.3px;
+}
+.sidebar-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 2px;
+}
+.sidebar-close:hover { color: var(--text); }
+
+.sidebar-body { padding: 14px 18px; flex: 1; overflow-y: auto; }
+
+/* ─── CONTROL PANELS ─── */
+.control-group {
+  margin-bottom: 18px;
+}
+.control-label {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+/* Power toggle */
+.power-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 6px;
+}
+.power-toggle-label { font-size: 11px; font-weight: 600; color: var(--text); }
+.toggle-switch {
+  width: 40px; height: 22px;
+  background: var(--surface-3);
+  border-radius: 11px;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+.toggle-switch.on { background: var(--green); }
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 18px; height: 18px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.3s;
+}
+.toggle-switch.on::after { transform: translateX(18px); }
+
+/* Source selector */
+.source-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.source-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.source-option:hover { border-color: var(--border-active); }
+.source-option.active {
+  border-color: var(--blue);
+  background: rgba(37,99,235,0.1);
+}
+.source-icon { font-size: 16px; flex-shrink: 0; width: 24px; text-align: center; }
+.source-name { font-size: 10px; font-weight: 600; color: var(--text); flex: 1; }
+.source-active-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: transparent;
+}
+.source-option.active .source-active-dot { background: var(--blue); box-shadow: 0 0 6px var(--blue-glow); }
+
+/* Slider control */
+.slider-control {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 6px;
+}
+.slider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.slider-label { font-size: 10px; font-weight: 600; color: var(--text); }
+.slider-value { font-size: 11px; font-weight: 700; color: var(--cyan); }
+.slider-row { display: flex; align-items: center; gap: 10px; }
+.slider-icon { font-size: 13px; }
+input[type="range"] {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: var(--surface-3);
+  border-radius: 3px;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--cyan);
+  cursor: pointer;
+  border: 2px solid var(--surface);
+}
+
+.mute-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: all 0.2s;
+}
+.mute-btn:hover { border-color: var(--text-muted); }
+.mute-btn.muted { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* QR Code styles */
+.qrcode-wrap {
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  margin-bottom: 8px;
+}
+.qrcode-img {
+  width: 200px;
+  height: 200px;
+  border-radius: 4px;
+  display: block;
+}
+.qrcode-loading {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.qrcode-error {
+  font-size: 10px;
+  color: var(--red);
+  font-weight: 600;
+}
+.qrcode-link {
+  text-align: center;
+  margin-bottom: 6px;
+  word-break: break-all;
+}
+.qrcode-url {
+  font-size: 9px;
+  color: var(--cyan);
+  text-decoration: none;
+  font-weight: 500;
+}
+.qrcode-url:hover { text-decoration: underline; }
+.qrcode-hint {
+  font-size: 9px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+/* ─── SCANNER ─── */
+.scanner-status {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+.scanner-status-text { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+.scanner-progress { margin-bottom: 8px; }
+.scanner-progress-bar {
+  width: 100%; height: 4px;
+  background: var(--surface-3);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.scanner-progress-fill {
+  height: 100%;
+  background: var(--violet);
+  border-radius: 3px;
+  transition: width 0.3s;
+  width: 0%;
+}
+.scanner-progress-text {
+  font-size: 9px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+/* Device list */
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+.device-empty {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 20px;
+  font-weight: 500;
+}
+.device-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.device-card:hover { border-color: var(--violet); }
+.device-card-icon {
+  width: 32px; height: 32px;
+  background: var(--surface-3);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.device-card-info { flex: 1; min-width: 0; }
+.device-card-ip { font-size: 10px; font-weight: 700; color: var(--text); }
+.device-card-detail { font-size: 8px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.device-card-type { font-size: 8px; font-weight: 600; color: var(--violet); }
+.device-card-assign {
+  font-size: 8px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-3);
+  color: var(--text-dim);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.device-card-assign:hover { border-color: var(--green); color: var(--green); }
+.device-card-assign.assigned { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* Room list */
+.room-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+  cursor: pointer;
+  transition: border-color 0.2s;
+  background: var(--surface-2);
+}
+.room-list-item:hover { border-color: var(--border-active); }
+.rli-left { display: flex; align-items: center; gap: 10px; }
+.rli-indicator {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+.rli-indicator.on { background: var(--green); box-shadow: 0 0 5px var(--green-glow); }
+.rli-name { font-size: 11px; font-weight: 600; color: var(--text); }
+.rli-source { font-size: 9px; color: var(--text-muted); }
+.rli-vol { font-size: 10px; font-weight: 700; color: var(--cyan); }
+
+/* Sync group banner */
+.sync-banner {
+  background: rgba(5,150,105,0.1);
+  border: 1px solid var(--green);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sync-banner-icon { font-size: 14px; }
+.sync-banner-text { font-size: 9px; font-weight: 600; color: var(--green); }
+
+/* ─── SVG STYLES ─── */
+svg text {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Animations */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.pulse { animation: pulse-glow 2s infinite; }
+
+/* ─── RESPONSIVE ─── */
+@media (max-width: 900px) {
+  .control-sidebar { position: fixed; right: 0; top: 49px; bottom: 0; z-index: 99; box-shadow: -4px 0 20px rgba(0,0,0,0.5); }
+  .rooms-layout { flex-direction: column; align-items: center; }
+  .indie-rooms { flex-wrap: wrap; justify-content: center; }
+  .ctrl-row { flex-direction: column; gap: 8px; }
+  .server-box { min-width: unset; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-logo">AV<span>Control</span></div>
+    <div class="topbar-status">
+      <div class="status-dot" id="connDot"></div>
+      <span id="connText">Connecting...</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <button class="scanner-btn" id="scannerBtn" onclick="toggleScanner()">
+      <span>📡</span> <span id="scannerBtnText">Scan Network</span>
+    </button>
+    <button class="master-power-btn" id="masterPowerBtn" onclick="toggleAllPower()">
+      <span>⏻</span> All Rooms: <span id="masterPowerLabel">—</span>
+    </button>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main-layout">
+  <div class="diagram-area">
+    <div class="diagram" id="diagram">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+  <div class="control-sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title" id="sidebarTitle">Select a Room</div>
+      <button class="sidebar-close" onclick="closeSidebar()">×</button>
+    </div>
+    <div class="sidebar-body" id="sidebarBody">
+      <!-- Scanner Panel -->
+      <div id="scannerPanel" style="display:none;">
+        <div class="control-group">
+          <div class="control-label">📡 Network Scanner</div>
+          <div class="scanner-status" id="scannerStatus">
+            <div class="scanner-status-text">Tap "Scan Network" to discover devices</div>
+          </div>
+          <div class="scanner-progress" id="scannerProgress" style="display:none;">
+            <div class="scanner-progress-bar"><div class="scanner-progress-fill" id="scannerProgressFill"></div></div>
+            <div class="scanner-progress-text" id="scannerProgressText">Scanning...</div>
+          </div>
+        </div>
+        <div class="control-label">Discovered Devices</div>
+        <div class="device-list" id="deviceList">
+          <div class="device-empty">No devices found yet. Start a scan.</div>
+        </div>
+      </div>
+
+      <!-- Room Controls -->
+      <div id="roomList">
+        <!-- Room list rendered here -->
+      </div>
+      <div id="roomControls" style="display:none;">
+        <!-- Room controls rendered here -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───
+let state = { rooms: {}, sources: {}, sync_groups: {} };
+let selectedRoom = null;
+let ws = null;
+
+// ─── COLORS ───
+const ROOM_COLORS = ['#3b82f6', '#3b82f6', '#8b5cf6', '#10b981', '#f59e0b'];
+
+// ─── WEBSOCKET ───
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+  ws.onopen = () => {
+    document.getElementById('connDot').className = 'status-dot connected';
+    document.getElementById('connText').textContent = 'Connected';
+  };
+
+  ws.onmessage = (evt) => {
+    const data = JSON.parse(evt.data);
+    if (data.type === 'full_state' || data.rooms) {
+      state.rooms = data.rooms || state.rooms;
+      state.sources = data.sources || state.sources;
+      state.sync_groups = data.sync_groups || state.sync_groups;
+      if (data.type === 'full_state') {
+        renderAll();
+      } else {
+        renderDiagram();
+        if (selectedRoom) updateSidebarControls();
+        updateMasterPowerBtn();
+      }
+    }
+    if (data.type === 'room_update') {
+      if (data.room && state.rooms[data.room.id]) {
+        state.rooms[data.room.id] = data.room;
+        renderDiagram();
+        if (selectedRoom === data.room.id) updateSidebarControls();
+        updateMasterPowerBtn();
+      }
+    }
+    if (data.type === 'sync_update') {
+      Object.entries(data.rooms).forEach(([id, r]) => {
+        state.rooms[id] = r;
+      });
+      renderDiagram();
+      if (selectedRoom && data.rooms[selectedRoom]) updateSidebarControls();
+    }
+  };
+
+  ws.onclose = () => {
+    document.getElementById('connDot').className = 'status-dot error';
+    document.getElementById('connText').textContent = 'Disconnected — reconnecting...';
+    setTimeout(connectWS, 2000);
+  };
+
+  ws.onerror = () => {
+    document.getElementById('connDot').className = 'status-dot error';
+  };
+}
+
+function sendWS(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+// ─── ACTIONS ───
+function toggleRoomPower(roomId) {
+  const room = state.rooms[roomId];
+  if (!room) return;
+  sendWS({ type: 'update_room', room_id: roomId, update: { power: !room.power } });
+}
+
+function setSource(roomId, sourceId) {
+  sendWS({ type: 'update_room', room_id: roomId, update: { source_id: sourceId } });
+}
+
+function setVolume(roomId, vol) {
+  sendWS({ type: 'update_room', room_id: roomId, update: { audio_volume: parseInt(vol) } });
+}
+
+function toggleMute(roomId) {
+  const room = state.rooms[roomId];
+  if (!room) return;
+  sendWS({ type: 'update_room', room_id: roomId, update: { audio_muted: !room.audio.muted } });
+}
+
+function setMicVolume(roomId, vol) {
+  sendWS({ type: 'update_room', room_id: roomId, update: { mic_volume: parseInt(vol) } });
+}
+
+function toggleMic(roomId) {
+  const room = state.rooms[roomId];
+  if (!room) return;
+  sendWS({ type: 'update_room', room_id: roomId, update: { mic_active: !room.audio.mic_active } });
+}
+
+function toggleAllPower() {
+  const allOn = Object.values(state.rooms).every(r => r.power);
+  fetch('/api/all/power?power=' + (!allOn), { method: 'POST' });
+}
+
+function updateMasterPowerBtn() {
+  const btn = document.getElementById('masterPowerBtn');
+  const label = document.getElementById('masterPowerLabel');
+  const allOn = Object.values(state.rooms).every(r => r.power);
+  if (allOn) {
+    btn.classList.add('all-on');
+    label.textContent = 'ON';
+  } else {
+    btn.classList.remove('all-on');
+    label.textContent = 'OFF';
+  }
+}
+
+// ─── RENDERING ───
+function renderAll() {
+  renderDiagram();
+  if (selectedRoom) updateSidebarControls();
+  else renderRoomList();
+  updateMasterPowerBtn();
+}
+
+function renderDiagram() {
+  const diagram = document.getElementById('diagram');
+  const rooms = state.rooms;
+  const sources = state.sources;
+
+  diagram.innerHTML = `
+    <!-- CONTROL PLANE -->
+    <div class="d-section">
+      <div class="d-section-header">
+        <div class="d-section-tag tag-control">01 — Control Plane</div>
+        <div class="d-section-line"></div>
+      </div>
+      <div class="d-section-body">
+        <div class="ctrl-row">
+          ${svgPhone()}
+          <div class="link-col">
+            ${svgBidirLink()}
+            <div class="link-label">Control<br>(Wi-Fi)</div>
+          </div>
+          ${svgServer()}
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flow">
+      <div class="d-flow-label">4K Video / Audio / Data</div>
+      <div class="d-flow-line"></div>
+      <div class="d-flow-head"></div>
+    </div>
+
+    <!-- DATA PLANE -->
+    <div class="d-section">
+      <div class="d-section-header">
+        <div class="d-section-tag tag-data">02 — Data Plane &amp; Backbone</div>
+        <div class="d-section-line"></div>
+      </div>
+      <div class="d-section-body">
+        ${svgSwitch()}
+        <div class="d-flow" style="margin-top:4px;">
+          <div class="d-flow-label">Gigabit Ethernet (Cat6)</div>
+          <div class="d-flow-line"></div>
+          <div class="d-flow-head"></div>
+        </div>
+        <div class="ethernet-lanes" id="ethLanes">
+          ${[1,2,3,4,5].map(i => `
+            <div class="eth-lane">
+              <div class="eth-wire" style="background:${ROOM_COLORS[i-1]};"></div>
+              <div class="eth-label">Room ${i}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flow">
+      <div class="d-flow-label">Video + Audio Streams</div>
+      <div class="d-flow-line"></div>
+      <div class="d-flow-head"></div>
+    </div>
+
+    <!-- ROOMS -->
+    <div class="d-section">
+      <div class="d-section-header">
+        <div class="d-section-tag tag-rooms">03 — Room Nodes</div>
+        <div class="d-section-line"></div>
+      </div>
+      <div class="d-section-body">
+        <div class="rooms-layout">
+          <!-- Sync Group A -->
+          <div class="sync-group">
+            <div class="sync-tag">Group A — Synced</div>
+            ${[1,2].map(i => renderRoomCard(rooms[`room_${i}`], sources, i)).join('')}
+          </div>
+          <!-- Independent -->
+          <div class="indie-rooms">
+            ${[3,4,5].map(i => renderRoomCard(rooms[`room_${i}`], sources, i)).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flow">
+      <div class="d-flow-label" style="color:var(--orange);">Mic / Audio Return</div>
+      <div class="d-flow-line" style="background:var(--orange);"></div>
+      <div class="d-flow-head" style="border-top-color:var(--orange);"></div>
+    </div>
+
+    <!-- AUDIO RETURN -->
+    <div class="d-section">
+      <div class="d-section-header">
+        <div class="d-section-tag tag-audio">04 — Audio Return</div>
+        <div class="d-section-line"></div>
+      </div>
+      <div class="d-section-body">
+        <div class="audio-return-row">
+          <div class="mic-hint">▲ Mic / Audio Return Feed — All Rooms ▲</div>
+          <div class="mic-arrows">
+            ${[1,2,3,4,5].map(() => `
+              <div class="mic-arrow-col">
+                <div class="mic-dashed"></div>
+                <div class="mic-head"></div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="central-return-box">
+            <div class="central-return-title">Localized Mic / Audio Return Feed</div>
+            <div class="central-return-sub">to Central Interface (Server)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRoomCard(room, sources, idx) {
+  if (!room) return '';
+  const src = sources[room.source_id];
+  const color = ROOM_COLORS[idx - 1];
+  const isSelected = selectedRoom === room.id;
+  return `
+    <div class="room-card ${room.power ? 'on' : 'off'} ${isSelected ? 'selected' : ''}" 
+         onclick="selectRoom('${room.id}')" id="room-card-${room.id}">
+      <div class="room-power-dot"></div>
+      <div class="room-num">${room.name}</div>
+      <svg class="tv-icon" viewBox="0 0 62 40" fill="none">
+        ${svgTVScreen(room, src, color)}
+      </svg>
+      <div class="source-display">${src ? src.name : '—'}</div>
+      <div class="mini-audio">
+        <div class="mini-audio-item">
+          <svg class="mini-audio-icon" viewBox="0 0 18 18">${svgSpeakerSmall()}</svg>
+          <div class="mini-vol-bar"><div class="mini-vol-fill" style="width:${room.audio.volume}%;"></div></div>
+          <div class="mini-audio-label">SPK</div>
+        </div>
+        <div class="mini-audio-item">
+          <svg class="mini-audio-icon" viewBox="0 0 18 18" style="opacity:${room.audio.mic_active ? 1 : 0.3}">${svgMicSmall()}</svg>
+          <div class="mini-vol-bar"><div class="mini-vol-fill" style="width:${room.audio.mic_volume}%;background:${room.audio.mic_active ? 'var(--orange)' : 'var(--surface-3)'}"></div></div>
+          <div class="mini-audio-label">MIC</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ─── SVG ICONS ───
+function svgPhone() {
+  return `
+    <div class="device-col">
+      <svg width="48" height="82" viewBox="0 0 48 82" fill="none">
+        <rect x="1" y="1" width="46" height="80" rx="8" stroke="#475569" stroke-width="1.5" fill="#1e293b"/>
+        <rect x="6" y="8" width="36" height="56" rx="2" fill="#0f172a"/>
+        <polygon points="22,28 22,46 36,37" fill="#38bdf8" opacity="0.9"/>
+        <line x1="18" y1="70" x2="30" y2="70" stroke="#475569" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="20" y1="73" x2="28" y2="73" stroke="#475569" stroke-width="0.8" stroke-linecap="round"/>
+        <rect x="16" y="76" width="16" height="2" rx="1" fill="#374151"/>
+      </svg>
+      <div class="device-label">Android<br>Controller</div>
+    </div>`;
+}
+
+function svgBidirLink() {
+  return `<svg width="90" height="44" viewBox="0 0 90 44" fill="none">
+    <path d="M38 34 Q45 20 52 34" stroke="#2563eb" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M34 26 Q45 8 56 26" stroke="#2563eb" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <polyline points="72,36 72,10 66,18" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="72,10 78,18" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="72,6 72,32 66,24" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="72,32 78,24" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function svgServer() {
+  return `
+    <div class="server-box">
+      <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+        <rect x="3" y="3" width="36" height="36" rx="4" stroke="#475569" stroke-width="1.2" fill="#1e293b"/>
+        <rect x="7" y="7" width="28" height="5" rx="1.5" fill="#334155"/>
+        <rect x="7" y="15" width="28" height="5" rx="1.5" fill="#334155"/>
+        <rect x="7" y="23" width="28" height="5" rx="1.5" fill="#334155"/>
+        <rect x="7" y="31" width="28" height="5" rx="1.5" fill="#334155"/>
+        <circle cx="11" cy="9.5" r="1.2" fill="#4ade80"/>
+        <circle cx="15" cy="9.5" r="1.2" fill="#4ade80"/>
+        <circle cx="11" cy="17.5" r="1.2" fill="#f59e0b"/>
+        <circle cx="11" cy="25.5" r="1.2" fill="#4ade80"/>
+        <circle cx="11" cy="33.5" r="1.2" fill="#38bdf8"/>
+      </svg>
+      <div class="server-info">
+        <div class="server-name">Central Streaming Server</div>
+        <div class="server-role">&amp; Network Matrix Hub</div>
+      </div>
+      <div class="server-badges">
+        <div class="sb sb-4k">4K</div>
+        <div class="sb sb-p">P</div>
+      </div>
+    </div>`;
+}
+
+function svgSwitch() {
+  return `
+    <div class="switch-box">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect x="2" y="6" width="32" height="24" rx="3" stroke="#475569" stroke-width="1.2" fill="#1e293b"/>
+        <rect x="5" y="9" width="5" height="4" rx="0.8" fill="#4ade80"/>
+        <rect x="12" y="9" width="5" height="4" rx="0.8" fill="#4ade80"/>
+        <rect x="19" y="9" width="5" height="4" rx="0.8" fill="#38bdf8"/>
+        <rect x="26" y="9" width="5" height="4" rx="0.8" fill="#f59e0b"/>
+        <rect x="5" y="15" width="5" height="4" rx="0.8" fill="#4ade80"/>
+        <rect x="12" y="15" width="5" height="4" rx="0.8" fill="#38bdf8"/>
+        <rect x="19" y="15" width="5" height="4" rx="0.8" fill="#f59e0b"/>
+        <rect x="26" y="15" width="5" height="4" rx="0.8" fill="#4ade80"/>
+        <rect x="6" y="22" width="3" height="3" rx="0.5" fill="#64748b"/>
+        <rect x="13" y="22" width="3" height="3" rx="0.5" fill="#64748b"/>
+        <rect x="20" y="22" width="3" height="3" rx="0.5" fill="#64748b"/>
+        <rect x="27" y="22" width="3" height="3" rx="0.5" fill="#64748b"/>
+      </svg>
+      <div>
+        <div class="switch-name">Gigabit Network Switch</div>
+        <div class="switch-detail">Layer 2 Managed · 8-Port GbE</div>
+      </div>
+    </div>`;
+}
+
+function svgTVScreen(room, src, color) {
+  const dim = room.power ? '' : 'opacity="0.25"';
+  let content = '';
+  if (room.source_id === 'source_1' || room.source_id === 'source_2') {
+    content = `<text x="31" y="22" text-anchor="middle" fill="#fff" font-size="7" font-weight="700" ${dim}>4K</text>`;
+  } else if (room.source_id === 'source_3') {
+    content = `<circle cx="31" cy="20" r="6" stroke="#34d399" stroke-width="0.8" fill="none" ${dim}/><text x="31" y="33" text-anchor="middle" fill="#34d399" font-size="5" ${dim}>LIVE</text>`;
+  } else if (room.source_id === 'source_4') {
+    content = `<rect x="14" y="18" width="8" height="10" rx="1" fill="#fbbf24" ${dim}/><rect x="24" y="13" width="8" height="15" rx="1" fill="#f59e0b" ${dim}/><rect x="34" y="8" width="8" height="20" rx="1" fill="#d97706" ${dim}/>`;
+  }
+  return `
+    <rect x="1" y="1" width="60" height="34" rx="3" stroke="#475569" stroke-width="1.5" fill="#0f172a"/>
+    <rect x="4" y="4" width="54" height="24" rx="1.5" fill="${color}" opacity="${room.power ? 0.3 : 0.05}"/>
+    ${content}
+    <rect x="26" y="35" width="10" height="2" rx="1" fill="#475569"/>
+    <rect x="20" y="37" width="22" height="1.5" rx="0.75" fill="#374151"/>
+  `;
+}
+
+function svgSpeakerSmall() {
+  return `
+    <rect x="3" y="3" width="12" height="12" rx="2" stroke="#64748b" stroke-width="1" fill="none"/>
+    <circle cx="9" cy="9" r="3" stroke="#64748b" stroke-width="0.8" fill="none"/>
+    <circle cx="9" cy="9" r="1" fill="#94a3b8"/>
+    <path d="M16 6 Q20 9 16 12" stroke="#64748b" stroke-width="0.7" fill="none" stroke-linecap="round"/>
+  `;
+}
+
+function svgMicSmall() {
+  return `
+    <rect x="6" y="1" width="6" height="10" rx="3" stroke="#94a3b8" stroke-width="1" fill="none"/>
+    <line x1="9" y1="11" x2="9" y2="14" stroke="#94a3b8" stroke-width="1" stroke-linecap="round"/>
+    <line x1="6" y1="14" x2="12" y2="14" stroke="#94a3b8" stroke-width="1" stroke-linecap="round"/>
+  `;
+}
+
+// ─── SIDEBAR ───
+function selectRoom(roomId) {
+  selectedRoom = roomId;
+  document.getElementById('roomList').style.display = 'none';
+  document.getElementById('roomControls').style.display = 'block';
+  renderDiagram(); // re-render to show selection
+  updateSidebarControls();
+}
+
+function closeSidebar() {
+  selectedRoom = null;
+  document.getElementById('roomList').style.display = 'block';
+  document.getElementById('roomControls').style.display = 'none';
+  renderDiagram();
+}
+
+function renderRoomList() {
+  const container = document.getElementById('roomList');
+  const rooms = state.rooms;
+  container.innerHTML = `
+    <div class="control-label">All Rooms</div>
+    ${Object.values(rooms).map(room => {
+      const src = state.sources[room.source_id];
+      return `
+        <div class="room-list-item" onclick="selectRoom('${room.id}')">
+          <div class="rli-left">
+            <div class="rli-indicator ${room.power ? 'on' : ''}"></div>
+            <div>
+              <div class="rli-name">${room.name}</div>
+              <div class="rli-source">${src ? src.name : '—'}</div>
+            </div>
+          </div>
+          <div class="rli-vol">${room.audio.muted ? '🔇' : room.audio.volume + '%'}</div>
+        </div>
+      `;
+    }).join('')}
+  `;
+}
+
+function updateSidebarControls() {
+  const room = state.rooms[selectedRoom];
+  if (!room) return;
+  const src = state.sources[room.source_id];
+  const isGrouped = !!room.group;
+
+  document.getElementById('sidebarTitle').textContent = `${room.name} Controls`;
+
+  const container = document.getElementById('roomControls`);
+  container.innerHTML = `
+    ${isGrouped ? `
+      <div class="sync-banner">
+        <div class="sync-banner-icon">🔗</div>
+        <div class="sync-banner-text">Sync Group A — Changing source affects all synced rooms</div>
+      </div>
+    ` : ''}
+
+    <!-- Power -->
+    <div class="control-group">
+      <div class="control-label">Power</div>
+      <div class="power-toggle">
+        <div class="power-toggle-label">${room.power ? '● ON' : '○ OFF'}</div>
+        <div class="toggle-switch ${room.power ? 'on' : ''}" onclick="toggleRoomPower('${room.id}')"></div>
+      </div>
+    </div>
+
+    <!-- Source -->
+    <div class="control-group">
+      <div class="control-label">Source Input</div>
+      <div class="source-grid">
+        ${Object.values(state.sources).map(s => `
+          <div class="source-option ${room.source_id === s.id ? 'active' : ''}" onclick="setSource('${room.id}','${s.id}')">
+            <div class="source-icon">${s.icon}</div>
+            <div class="source-name">${s.name}</div>
+            <div class="source-active-dot"></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Speaker Volume -->
+    <div class="control-group">
+      <div class="control-label">Speaker Audio (eARC)</div>
+      <div class="slider-control">
+        <div class="slider-header">
+          <div class="slider-label">🔊 Volume</div>
+          <div class="slider-value">${room.audio.volume}%</div>
+          <button class="mute-btn ${room.audio.muted ? 'muted' : ''}" onclick="toggleMute('${room.id}')">${room.audio.muted ? '🔇' : '🔊'}</button>
+        </div>
+        <input type="range" min="0" max="100" value="${room.audio.volume}" 
+               oninput="setVolume('${room.id}', this.value)"
+               onchange="setVolume('${room.id}', this.value)"
+               ${!room.power ? 'disabled' : ''}>
+      </div>
+    </div>
+
+    <!-- Mic -->
+    <div class="control-group">
+      <div class="control-label">Microphone</div>
+      <div class="power-toggle" style="margin-bottom:6px;">
+        <div class="power-toggle-label">${room.audio.mic_active ? '🎤 Mic Active' : '🎤 Mic Off'}</div>
+        <div class="toggle-switch ${room.audio.mic_active ? 'on' : ''}" onclick="toggleMic('${room.id}')"></div>
+      </div>
+      <div class="slider-control">
+        <div class="slider-header">
+          <div class="slider-label">🎤 Mic Volume</div>
+          <div class="slider-value">${room.audio.mic_volume}%</div>
+        </div>
+        <input type="range" min="0" max="100" value="${room.audio.mic_volume}" 
+               oninput="setMicVolume('${room.id}', this.value)"
+               onchange="setMicVolume('${room.id}', this.value)">
+      </div>
+    </div>
+
+    <!-- QR Code for Phone Control -->
+    <div class="control-group">
+      <div class="control-label">📱 Phone Control — Scan QR Code</div>
+      <div id="qrcode-${room.id}" class="qrcode-wrap">
+        <div class="qrcode-loading">Loading QR code...</div>
+      </div>
+      <div class="qrcode-link" id="qrlink-${room.id}" style="display:none;"></div>
+      <div class="qrcode-hint">Scan with your phone to control ${room.name} directly from your Android device</div>
+    </div>
+  `;
+
+  // Load QR code for this room
+  loadQrCode(room.id);
+}
+
+async function loadQrCode(roomId) {
+  try {
+    const resp = await fetch(`/api/qr/${roomId}`);
+    const data = await resp.json();
+    const wrap = document.getElementById(`qrcode-${roomId}`);
+    const link = document.getElementById(`qrlink-${roomId}`);
+    if (wrap) {
+      wrap.innerHTML = `<img src="${data.qr_url}" alt="QR Code" class="qrcode-img" loading="lazy">`;
+    }
+    if (link) {
+      link.style.display = 'block';
+      link.innerHTML = `<a href="${data.link}" target="_blank" class="qrcode-url">${data.link}</a>`;
+    }
+  } catch(e) {
+    const wrap = document.getElementById(`qrcode-${roomId}`);
+    if (wrap) wrap.innerHTML = '<div class="qrcode-error">Could not load QR code</div>';
+  }
+}
+
+// ─── SCANNER ───
+let scanPollInterval = null;
+
+function toggleScanner() {
+  const panel = document.getElementById('scannerPanel');
+  const roomList = document.getElementById('roomList');
+  const roomControls = document.getElementById('roomControls');
+
+  if (panel.style.display === 'none') {
+    panel.style.display = 'block';
+    roomList.style.display = 'none';
+    roomControls.style.display = 'none';
+    document.getElementById('sidebarTitle').textContent = '📡 Network Scanner';
+    startScan();
+  } else {
+    panel.style.display = 'none';
+    roomList.style.display = 'block';
+    document.getElementById('sidebarTitle').textContent = 'Select a Room';
+    if (scanPollInterval) { clearInterval(scanPollInterval); scanPollInterval = null; }
+  }
+}
+
+async function startScan() {
+  const btn = document.getElementById('scannerBtn');
+  const btnText = document.getElementById('scannerBtnText');
+  if (btn) btn.classList.add('scanning');
+  if (btnText) btnText.textContent = 'Scanning...';
+
+  const prog = document.getElementById('scannerProgress');
+  if (prog) prog.style.display = 'block';
+  const status = document.getElementById('scannerStatus');
+  if (status) status.innerHTML = '<div class="scanner-status-text">Starting scan...</div>';
+
+  try {
+    await fetch('/api/scan', { method: 'POST' });
+    scanPollInterval = setInterval(pollScanStatus, 1000);
+  } catch(e) {
+    if (status) status.innerHTML = `<div class="scanner-status-text" style="color:var(--red)">Error: ${e.message}</div>`;
+    if (btn) btn.classList.remove('scanning');
+    if (btnText) btnText.textContent = 'Scan Network';
+  }
+}
+
+async function pollScanStatus() {
+  try {
+    const resp = await fetch('/api/scan/status');
+    const data = await resp.json();
+
+    const fill = document.getElementById('scannerProgressFill');
+    const text = document.getElementById('scannerProgressText');
+    if (fill) fill.style.width = (data.progress_pct || 0) + '%';
+    if (text) text.textContent = data.progress_msg || 'Scanning...';
+
+    if (!data.in_progress && data.progress_pct >= 100) {
+      if (scanPollInterval) { clearInterval(scanPollInterval); scanPollInterval = null; }
+      const btn = document.getElementById('scannerBtn');
+      const btnText = document.getElementById('scannerBtnText');
+      btn.classList.remove('scanning');
+      btnText.textContent = 'Scan Network';
+      document.getElementById('scannerProgress').style.display = 'none';
+    }
+
+    renderDeviceList(data.devices || []);
+  } catch(e) { /* ignore poll errors */ }
+}
+
+function deviceIcon(type) {
+  const icons = {
+    'Windows PC': '🖥️', 'Linux Server': '🐧', 'macOS': '🍎',
+    'iPhone/iPad': '📱', 'Apple Mobile': '📱', 'Android': '📱',
+    'Samsung Device': '📱', 'Smart TV': '📺', 'LG Device': '📺',
+    'Sony Device': '📺', 'Apple TV': '📺', 'Chromecast': '📺',
+    'Fire TV': '📺', 'Roku': '📺', 'NVIDIA Shield': '📺',
+    'Smart Speaker': '🔊', 'Sonos Speaker': '🔊',
+    'Plex Server': '🎬', 'Jellyfin/Emby Server': '🎬',
+    'NAS': '💾', 'Raspberry Pi': '🥧',
+    'IoT Device (ESP32/ESP8266)': '📟', 'ESP Device': '📟',
+    'Virtual Machine': '💻',
+    'Cisco Device': '🔧', 'Network Device': '🔧',
+    'TP-Link Device': '🔧', 'Netgear Device': '🔧',
+    'Printer': '🖨️', 'Camera': '📷',
+    'Streaming Device': '📡', 'UPnP Device': '📡',
+    'Web Device': '🌐', 'Linux Device': '🐧',
+  };
+  for (const [key, icon] of Object.entries(icons)) {
+    if (type.includes(key)) return icon;
+  }
+  return '📡';
+}
+
+function renderDeviceList(devices) {
+  const container = document.getElementById('deviceList');
+  if (!devices.length) {
+    container.innerHTML = '<div class="device-empty">Scanning... Found 0 devices so far.</div>';
+    return;
+  }
+
+  // Load room-device assignments
+  fetch('/api/room-devices').then(r => r.json()).then(assignments => {
+    container.innerHTML = devices.map(dev => {
+      const assignedRoom = Object.entries(assignments).find(([rid, a]) => a.ip === dev.ip);
+      const isAssigned = !!assignedRoom;
+      const type = dev.device_type || 'Unknown';
+      return `
+        <div class="device-card">
+          <div class="device-card-icon">${deviceIcon(type)}</div>
+          <div class="device-card-info">
+            <div class="device-card-ip">${dev.ip}</div>
+            <div class="device-card-detail">${dev.vendor || dev.hostname || type} ${dev.mac ? '· ' + dev.mac : ''}</div>
+            <div class="device-card-type">${type}${dev.open_ports.length ? ' · Ports: ' + dev.open_ports.slice(0,3).join(',') : ''}</div>
+          </div>
+          <button class="device-card-assign ${isAssigned ? 'assigned' : ''}" 
+                  onclick="assignDeviceToRoom('${dev.ip}', '${type}', '${dev.vendor || ''}', event)">
+            ${isAssigned ? '✓ ' + assignedRoom[0].replace('room_', 'R') : 'Assign'}
+          </button>
+        </div>
+      `;
+    }).join('');
+  }).catch(() => {
+    container.innerHTML = devices.map(dev => {
+      const type = dev.device_type || 'Unknown';
+      return `
+        <div class="device-card">
+          <div class="device-card-icon">${deviceIcon(type)}</div>
+          <div class="device-card-info">
+            <div class="device-card-ip">${dev.ip}</div>
+            <div class="device-card-detail">${dev.vendor || dev.hostname || type}</div>
+            <div class="device-card-type">${type}</div>
+          </div>
+          <button class="device-card-assign" onclick="assignDeviceToRoom('${dev.ip}', '${type}', '${dev.vendor || ''}', event)">
+            Assign
+          </button>
+        </div>
+      `;
+    }).join('');
+  });
+}
+
+function assignDeviceToRoom(ip, type, vendor, evt) {
+  evt.stopPropagation();
+  const rooms = state.rooms;
+  const roomOptions = Object.values(rooms).map(r => `${r.id} — ${r.name}`).join('\n');
+  const input = prompt(`Assign device to room?\n\n${roomOptions}\n\nEnter room ID (e.g. room_1):`);
+  if (!input) return;
+  const roomId = input.trim().split(' ')[0];
+  if (!rooms[roomId]) {
+    alert('Invalid room ID: ' + roomId);
+    return;
+  }
+  fetch('/api/room-devices', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ ip, room_id: roomId, device_type: type, name: vendor || type })
+  }).then(() => pollScanStatus());
+}
+
+// ─── INIT ───
+connectWS();
+</script>
+</body>
+</html>

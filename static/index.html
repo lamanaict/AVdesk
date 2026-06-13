@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AV Control System v3</title>
+<style>
+:root{--bg:#0a0e1a;--surface:#111827;--surface-2:#1f2937;--surface-3:#374151;--border:#1e293b;--border-active:#3b82f6;--text:#f1f5f9;--text-dim:#94a3b8;--text-muted:#64748b;--blue:#2563eb;--blue-glow:rgba(37,99,235,.3);--green:#059669;--green-glow:rgba(5,150,105,.3);--violet:#7c3aed;--orange:#ea580c;--cyan:#06b6d4;--red:#dc2626}
+*){margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Inter",-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 24px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.topbar-left{display:flex;align-items:center;gap:16px}
+.topbar-logo{font-size:14px;font-weight:800;color:var(--text);letter-spacing:-.3px}
+.topbar-logo span{color:var(--blue)}
+.topbar-status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);font-weight:500}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--surface-3);transition:background .3s}
+.status-dot.connected{background:var(--green);box-shadow:0 0 6px var(--green-glow)}
+.status-dot.error{background:var(--red)}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.topbar-btn{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;border:1px solid var(--surface-3);background:var(--surface-2);color:var(--text-dim);font-size:11px;font-weight:600;cursor:pointer;transition:all .2s}
+.topbar-btn:hover{border-color:var(--blue);color:var(--text)}
+.topbar-btn.active{border-color:var(--blue);background:rgba(37,99,235,.1);color:var(--blue)}
+.topbar-btn.all-on{border-color:var(--green);color:var(--green);background:rgba(5,150,105,.1)}
+.wifi-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:6px;border:1px solid var(--surface-3);background:var(--surface-2);font-size:10px;font-weight:500;color:var(--text-muted)}
+.wifi-pill.connected{border-color:var(--green);color:var(--green)}
+.user-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:6px;border:1px solid var(--surface-3);background:var(--surface-2);font-size:10px;font-weight:600;color:var(--text-dim);cursor:pointer;transition:all .2s}
+.user-pill:hover{border-color:var(--violet);color:var(--text)}
+.main-layout{display:flex;height:calc(100vh - 49px)}
+.diagram-area{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column}
+.control-sidebar{width:360px;background:var(--surface);border-left:1px solid var(--border);overflow-y:auto;flex-shrink:0;display:flex;flex-direction:column}
+.sidebar-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.sidebar-title{font-size:11px;font-weight:700;color:var(--text)}
+.sidebar-close{background:none;border:none;color:var(--text-muted);font-size:16px;cursor:pointer;line-height:1;padding:2px}
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface)}
+.sidebar-tab{flex:1;padding:9px 6px;text-align:center;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+.sidebar-tab:hover{color:var(--text-dim)}
+.sidebar-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.sidebar-body{padding:14px 18px;flex:1;overflow-y:auto}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.diagram{flex:1;display:flex;flex-direction:column;align-items:center;min-width:780px}
+.d-section{width:100%;max-width:960px}
+.d-section-header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.d-section-tag{font-size:8px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:3px 10px;border-radius:3px;white-space:nowrap}
+.d-section-line{flex:1;height:1px;background:var(--border)}
+.d-section-body{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 18px}
+.tag-control{background:var(--blue);color:#fff}.tag-rooms{background:var(--green);color:#fff}
+.ctrl-row{display:flex;align-items:center;justify-content:center}
+.device-col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.device-label{font-size:9px;font-weight:600;color:var(--text-dim);text-align:center}
+.server-box{background:var(--surface-2);border:1px solid var(--surface-3);border-radius:8px;padding:12px 20px;display:flex;align-items:center;gap:12px;min-width:340px}
+.server-info{flex:1}.server-name{font-size:11px;font-weight:700;color:var(--text)}
+.server-role{font-size:9px;color:var(--text-muted);margin-top:1px}
+.server-badges{display:flex;gap:5px}.sb{font-size:9px;font-weight:700;padding:2px 7px;border-radius:3px}
+.sb-4k{background:#f59e0b;color:#fff}.sb-p{background:#ea580c;color:#fff}
+.rooms-layout{display:flex;gap:12px;align-items:flex-start}
+.sync-group{border:1.5px dashed var(--green);border-radius:8px;padding:10px;background:rgba(5,150,105,.05);position:relative;display:flex;flex-direction:column;gap:8px}
+.sync-tag{position:absolute;top:-8px;left:8px;background:var(--green);color:#fff;font-size:7px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:2px 7px;border-radius:3px}
+.indie-rooms{display:flex;gap:8px;flex:1;justify-content:flex-end}
+.room-card{border:1.5px solid var(--border);border-radius:8px;padding:10px 8px 8px;background:var(--surface);width:130px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;transition:border-color .2s,box-shadow .2s;position:relative}
+.room-card:hover{border-color:var(--border-active);box-shadow:0 0 12px var(--blue-glow)}
+.room-card.selected{border-color:var(--blue);box-shadow:0 0 16px var(--blue-glow)}
+.room-card.off{opacity:.45}.room-card.on{opacity:1}
+.room-power-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--surface-3);transition:background .3s}
+.room-card.on .room-power-dot{background:var(--green);box-shadow:0 0 6px var(--green-glow)}
+.room-num{font-size:9px;font-weight:800;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase}
+.tv-icon{width:62px;height:40px;flex-shrink:0}
+.source-display{font-size:8px;font-weight:600;color:var(--text-dim);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mini-audio{display:flex;align-items:center;gap:4px;width:100%;justify-content:center;border-top:1px dashed var(--border);padding-top:5px}
+.mini-audio-item{display:flex;flex-direction:column;align-items:center;gap:1px}
+.mini-audio-label{font-size:6px;font-weight:600;color:var(--text-muted)}
+.mini-vol-bar{width:40px;height:3px;background:var(--surface-3);border-radius:2px;overflow:hidden;margin-top:1px}
+.mini-vol-fill{height:100%;background:var(--cyan);border-radius:2px;transition:width .3s}
+.control-group{margin-bottom:18px}
+.control-label{font-size:8px;font-weight:700;color:var(--text-muted);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px}
+.power-toggle{display:flex;align-items:center;justify-content:space-between;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:6px}
+.power-toggle-label{font-size:11px;font-weight:600;color:var(--text)}
+.toggle-switch{width:40px;height:22px;background:var(--surface-3);border-radius:11px;position:relative;cursor:pointer;transition:background .3s}
+.toggle-switch.on{background:var(--green)}
+.toggle-switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .3s}
+.toggle-switch.on::after{transform:translateX(18px)}
+.source-grid{display:flex;flex-direction:column;gap:4px}
+.source-option{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;transition:border-color .2s}
+.source-option:hover{border-color:var(--border-active)}
+.source-option.active{border-color:var(--blue);background:rgba(37,99,235,.1)}
+.source-icon{font-size:16px;flex-shrink:0;width:24px;text-align:center}
+.source-name{font-size:10px;font-weight:600;color:var(--text);flex:1}
+.source-active-dot{width:7px;height:7px;border-radius:50%;background:transparent}
+.source-option.active .source-active-dot{background:var(--blue);box-shadow:0 0 6px var(--blue-glow)}
+.slider-control{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:6px}
+.slider-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.slider-label{font-size:10px;font-weight:600;color:var(--text)}
+.slider-value{font-size:11px;font-weight:700;color:var(--cyan)}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;background:var(--surface-3);border-radius:3px;outline:none;width:100%}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid var(--surface)}
+.mute-btn{background:none;border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:11px;cursor:pointer;color:var(--text-muted);transition:all .2s}
+.mute-btn.muted{background:var(--red);border-color:var(--red);color:#fff}
+.qrcode-wrap{background:#fff;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:center;min-height:160px;margin-bottom:8px}
+.qrcode-img{width:200px;height:200px;border-radius:4px;display:block}
+.qrcode-hint{font-size:9px;color:var(--text-muted);text-align:center;line-height:1.4;font-weight:500}
+.scanner-status{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center;margin-bottom:8px}
+.scanner-status-text{font-size:10px;color:var(--text-muted);font-weight:500}
+.filter-row{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+.filter-chip{padding:4px 10px;border-radius:4px;font-size:8px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);transition:all .2s}
+.filter-chip.active{border-color:var(--blue);background:rgba(37,99,235,.1);color:var(--blue)}
+.device-list{display:flex;flex-direction:column;gap:4px;max-height:500px;overflow-y:auto}
+.device-empty{font-size:10px;color:var(--text-muted);text-align:center;padding:20px;font-weight:500}
+.device-card{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.device-card:hover{border-color:var(--violet)}
+.device-card-icon{width:32px;height:32px;background:var(--surface-3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--text-dim);flex-shrink:0}
+.device-card-info{flex:1;min-width:0}
+.device-card-ip{font-size:10px;font-weight:700;color:var(--text)}
+.device-card-detail{font-size:8px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.device-card-type{font-size:8px;font-weight:600;color:var(--violet)}
+.device-card-badges{display:flex;gap:3px;margin-top:2px;flex-wrap:wrap}
+.device-badge{font-size:7px;font-weight:600;padding:1px 5px;border-radius:3px}
+.badge-display{background:rgba(37,99,235,.2);color:#60a5fa}
+.badge-speaker{background:rgba(124,58,237,.2);color:#a78bfa}
+.badge-cast{background:rgba(6,182,212,.2);color:#22d3ee}
+.device-card-actions{display:flex;flex-direction:column;gap:3px;flex-shrink:0}
+.device-action-btn{font-size:8px;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface-3);color:var(--text-dim);cursor:pointer;transition:all .2s;white-space:nowrap}
+.device-action-btn:hover{border-color:var(--blue);color:var(--blue)}
+.wifi-info-card{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:8px}
+.wifi-info-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+.wifi-info-label{font-size:9px;color:var(--text-muted);font-weight:500}
+.wifi-info-value{font-size:10px;font-weight:600;color:var(--text)}
+.wifi-network-list{display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto;margin-top:8px}
+.wifi-network-item{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface)}
+.wifi-network-name{font-size:10px;font-weight:600;color:var(--text);flex:1}
+.wifi-network-signal{font-size:9px;color:var(--text-muted)}
+.cast-source-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.cast-target-list{display:flex;flex-direction:column;gap:4px}
+.cast-target-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;transition:all .2s}
+.cast-target-item:hover{border-color:var(--cyan)}
+.cast-target-info{flex:1}
+.cast-target-name{font-size:11px;font-weight:600;color:var(--text)}
+.cast-target-display{font-size:9px;color:var(--text-muted)}
+.cast-target-status{font-size:9px;font-weight:600;color:var(--cyan)}
+.room-list-item{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;border:1px solid var(--border);margin-bottom:6px;cursor:pointer;background:var(--surface-2)}
+.room-list-item:hover{border-color:var(--border-active)}
+.rli-left{display:flex;align-items:center;gap:10px}
+.rli-indicator{width:7px;height:7px;border-radius:50%;background:var(--surface-3)}
+.rli-indicator.on{background:var(--green);box-shadow:0 0 5px var(--green-glow)}
+.rli-name{font-size:11px;font-weight:600;color:var(--text)}
+.rli-source{font-size:9px;color:var(--text-muted)}
+.sync-banner{background:rgba(5,150,105,.1);border:1px solid var(--green);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.sync-banner-text{font-size:9px;font-weight:600;color:var(--green)}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:420px;max-width:95vw;max-height:80vh;overflow-y:auto}
+.modal-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px}
+.modal-subtitle{font-size:10px;color:var(--text-muted);margin-bottom:16px}
+.modal-section{margin-bottom:14px}
+.modal-section-title{font-size:9px;font-weight:700;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.role-option{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;transition:all .2s}
+.role-option:hover{border-color:var(--blue)}
+.role-option.selected{border-color:var(--blue);background:rgba(37,99,235,.1)}
+.role-name{font-size:10px;font-weight:600;color:var(--text)}
+.room-select-option{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;transition:all .2s}
+.room-select-option:hover{border-color:var(--green)}
+.room-select-option.selected{border-color:var(--green);background:rgba(5,150,105,.1)}
+.room-select-name{font-size:11px;font-weight:600;color:var(--text)}
+.room-select-source{font-size:9px;color:var(--text-muted);margin-left:auto}
+.modal-actions{display:flex;gap:8px;margin-top:16px}
+.modal-btn{flex:1;padding:10px;border-radius:8px;border:none;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s}
+.modal-btn-primary{background:var(--blue);color:#fff}
+.modal-btn-secondary{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border)}
+.page-overlay{display:none;position:fixed;inset:0;background:var(--bg);z-index:300;overflow-y:auto}
+.page-overlay.open{display:block}
+.page-header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+.page-header-title{font-size:16px;font-weight:700;color:var(--text)}
+.page-back{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;border:1px solid var(--surface-3);background:var(--surface-2);color:var(--text-dim);font-size:12px;font-weight:600;cursor:pointer}
+.page-back:hover{border-color:var(--blue);color:var(--text)}
+.page-body{padding:24px;max-width:800px;margin:0 auto}
+.profile-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:20px;display:flex;align-items:center;gap:20px}
+.profile-avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--violet));display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#fff;flex-shrink:0}
+.profile-info{flex:1}.profile-name{font-size:18px;font-weight:700;color:var(--text)}
+.profile-email{font-size:12px;color:var(--text-muted);margin-top:2px}
+.profile-role{display:inline-block;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 10px;border-radius:3px;background:var(--blue);color:#fff;margin-top:6px}
+.settings-section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.settings-section-title{font-size:12px;font-weight:700;color:var(--text);margin-bottom:14px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.settings-row:last-child{border-bottom:none}
+.settings-row-label{font-size:11px;font-weight:600;color:var(--text)}
+.settings-row-desc{font-size:9px;color:var(--text-muted);margin-top:2px}
+.settings-row-value{font-size:11px;font-weight:600;color:var(--cyan)}
+.settings-input{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:11px;color:var(--text);width:200px;outline:none}
+.settings-input:focus{border-color:var(--blue)}
+.settings-btn{padding:8px 16px;border-radius:6px;border:1px solid var(--surface-3);background:var(--surface-2);color:var(--text-dim);font-size:11px;font-weight:600;cursor:pointer;transition:all .2s}
+.settings-btn:hover{border-color:var(--blue);color:var(--blue)}
+.settings-btn.danger{border-color:var(--red);color:var(--red)}
+.settings-btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.form-group{margin-bottom:14px}
+.form-label{font-size:9px;font-weight:700;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+.form-input{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--text);outline:none}
+.login-container{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:36px;width:100%;max-width:400px}
+.login-logo{text-align:center;font-size:24px;font-weight:800;margin-bottom:8px}
+.login-logo span{color:var(--blue)}
+.login-subtitle{text-align:center;font-size:12px;color:var(--text-muted);margin-bottom:24px}
+.login-error{background:rgba(220,38,38,.1);border:1px solid var(--red);border-radius:8px;padding:10px 14px;font-size:11px;color:var(--red);margin-bottom:14px;display:none}
+.login-success{background:rgba(5,150,105,.1);border:1px solid var(--green);border-radius:8px;padding:10px 14px;font-size:11px;color:var(--green);margin-bottom:14px;display:none}
+@media(max-width:900px){.control-sidebar{position:fixed;right:0;top:49px;bottom:0;z-index:99;box-shadow:-4px 0 20px rgba(0,0,0,.5)}.rooms-layout{flex-direction:column}.ctrl-row{flex-direction:column;gap:8px}}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--surface-3);border-radius:3px}
+
+/* v3: Drag-Drop Room Cards */
+.room-card{cursor:grab}
+.room-card:active{cursor:grabbing}
+.room-card.dragging{opacity:.5;transform:scale(.95)}
+.room-card .drag-handle{position:absolute;top:2px;left:4px;font-size:8px;color:var(--text-muted);opacity:.4}
+.sync-group{border:1.5px dashed var(--green);border-radius:8px;padding:10px;background:rgba(5,150,105,.05);position:relative;display:flex;flex-direction:column;gap:8px;min-height:60px;transition:border-color .2s,background .2s}
+.sync-group.drag-over{border-color:var(--cyan);background:rgba(6,182,212,.1)}
+.sync-tag{position:absolute;top:-8px;left:8px;background:var(--green);color:#fff;font-size:7px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:2px 7px;border-radius:3px}
+.sync-rooms{display:flex;gap:8px;flex-wrap:wrap}
+.unjoined-zone{border:1.5px dashed var(--surface-3);border-radius:8px;padding:10px;background:rgba(55,65,81,.1);position:relative;display:flex;flex-direction:column;gap:8px;min-height:60px;transition:border-color .2s,background .2s}
+.unjoined-zone.drag-over{border-color:var(--blue);background:rgba(37,99,235,.1)}
+.unjoined-tag{position:absolute;top:-8px;left:8px;background:var(--surface-3);color:var(--text-dim);font-size:7px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:2px 7px;border-radius:3px}
+.unjoined-rooms{display:flex;gap:8px;flex-wrap:wrap}
+/* v3: Mixer / EQ */
+.mixer-box{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.mixer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mixer-title{font-size:10px;font-weight:700;color:var(--text);letter-spacing:.5px;text-transform:uppercase}
+.mixer-preset-select{background:var(--surface-3);border:1px solid var(--border);border-radius:4px;padding:3px 8px;font-size:9px;color:var(--text-dim);cursor:pointer;outline:none}
+.eq-bands{display:flex;gap:12px;justify-content:center;margin-bottom:12px}
+.eq-band{display:flex;flex-direction:column;align-items:center;gap:4px}
+.eq-band-label{font-size:8px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px}
+.eq-band-value{font-size:9px;font-weight:700;color:var(--cyan);width:24px;text-align:center}
+.eq-slider-wrap{height:80px;display:flex;align-items:center;justify-content:center}
+input[type=range].eq-slider{-webkit-appearance:slider-vertical;width:4px;height:70px;background:var(--surface-3);border-radius:3px;outline:none}
+.mixer-vol-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.mixer-vol-label{font-size:9px;font-weight:600;color:var(--text-dim);width:40px}
+.mixer-vol-slider{flex:1}
+.mixer-vol-val{font-size:10px;font-weight:700;color:var(--cyan);width:30px;text-align:right}
+.balance-row{display:flex;align-items:center;gap:8px;margin-top:4px}
+.balance-label{font-size:8px;font-weight:600;color:var(--text-muted)}
+.balance-l{font-size:8px;color:var(--text-muted);width:12px;text-align:right}
+.balance-r{font-size:8px;color:var(--text-muted);width:12px}
+/* v3: Media Player */
+.media-player-box{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.mp-source-tabs{display:flex;gap:4px;margin-bottom:10px}
+.mp-source-tab{flex:1;padding:6px 4px;text-align:center;font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;border-radius:4px;border:1px solid var(--border);background:var(--surface);color:var(--text-muted);cursor:pointer;transition:all .2s}
+.mp-source-tab:hover{border-color:var(--blue);color:var(--text)}
+.mp-source-tab.active{border-color:var(--blue);background:rgba(37,99,235,.1);color:var(--blue)}
+.mp-now-playing{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.mp-track-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--violet),var(--blue));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.mp-track-info{flex:1;min-width:0}
+.mp-track-name{font-size:10px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-track-meta{font-size:8px;color:var(--text-muted);margin-top:2px}
+.mp-controls{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
+.mp-btn{background:var(--surface-3);border:1px solid var(--border);border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;transition:all .2s;color:var(--text)}
+.mp-btn:hover{background:var(--blue);border-color:var(--blue);color:#fff}
+.mp-btn.play-btn{width:40px;height:40px;font-size:16px;background:var(--blue);border-color:var(--blue);color:#fff}
+.mp-progress{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mp-time{font-size:8px;color:var(--text-muted);width:30px;text-align:center}
+.mp-progress-bar{flex:1;height:4px;background:var(--surface-3);border-radius:2px;overflow:hidden;cursor:pointer}
+.mp-progress-fill{height:100%;background:var(--blue);border-radius:2px;transition:width .3s}
+.mp-playlist{max-height:150px;overflow-y:auto;border-top:1px solid var(--border);padding-top:8px}
+.mp-playlist-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:4px;cursor:pointer;transition:background .2s}
+.mp-playlist-item:hover{background:var(--surface-3)}
+.mp-playlist-item.active{background:rgba(37,99,235,.1)}
+.mp-pl-icon{font-size:10px;width:16px;text-align:center}
+.mp-pl-name{font-size:9px;color:var(--text);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-pl-dur{font-size:8px;color:var(--text-muted)}
+.mp-url-input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:10px;color:var(--text);outline:none;margin-bottom:8px}
+.mp-url-input:focus{border-color:var(--blue)}
+.mp-folder-btn{width:100%;padding:8px;border-radius:6px;border:1px dashed var(--border);background:var(--surface);color:var(--text-dim);font-size:10px;cursor:pointer;transition:all .2s;text-align:center}
+.mp-folder-btn:hover{border-color:var(--blue);color:var(--blue)}
+/* v3: Screen Share */
+.screen-share-box{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.ss-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.ss-mode-btn{padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:all .2s;text-align:center}
+.ss-mode-btn:hover{border-color:var(--blue)}
+.ss-mode-btn.active{border-color:var(--blue);background:rgba(37,99,235,.1)}
+.ss-mode-icon{font-size:20px;margin-bottom:4px}
+.ss-mode-name{font-size:9px;font-weight:600;color:var(--text)}
+.ss-mode-desc{font-size:7px;color:var(--text-muted);margin-top:2px}
+.ss-target-list{display:flex;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto}
+.ss-target-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:all .2s}
+.ss-target-item:hover{border-color:var(--cyan)}
+.ss-target-item.active{border-color:var(--cyan);background:rgba(6,182,212,.1)}
+.ss-target-icon{font-size:14px}
+.ss-target-name{font-size:10px;font-weight:600;color:var(--text);flex:1}
+.ss-target-status{font-size:8px;font-weight:600;padding:2px 6px;border-radius:3px}
+.ss-status-idle{background:var(--surface-3);color:var(--text-muted)}
+.ss-status-active{background:var(--green);color:#fff}
+.ss-launch-row{display:flex;gap:6px;margin-top:10px}
+.ss-launch-btn{flex:1;padding:10px;border-radius:8px;border:none;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s}
+.ss-launch-start{background:var(--green);color:#fff}
+.ss-launch-stop{background:var(--red);color:#fff}
+/* v3: IT/AV Support */
+.itav-box{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.itav-conn-types{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.itav-conn-btn{padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:all .2s;font-size:9px;font-weight:600;color:var(--text-muted)}
+.itav-conn-btn:hover{border-color:var(--violet);color:var(--text)}
+.itav-conn-btn.active{border-color:var(--violet);background:rgba(124,58,237,.1);color:var(--violet)}
+.itav-device-list{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto}
+.itav-device-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface)}
+.itav-device-icon{font-size:14px;width:24px;text-align:center}
+.itav-device-info{flex:1;min-width:0}
+.itav-device-name{font-size:10px;font-weight:600;color:var(--text)}
+.itav-device-addr{font-size:8px;color:var(--text-muted);font-family:monospace}
+.itav-connect-btn{padding:4px 10px;border-radius:4px;border:1px solid var(--violet);background:rgba(124,58,237,.1);color:var(--violet);font-size:8px;font-weight:700;cursor:pointer;transition:all .2s}
+.itav-connect-btn:hover{background:var(--violet);color:#fff}
+.itav-active-conns{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+.itav-conn-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);margin-bottom:4px}
+.itav-conn-icon{font-size:14px}
+.itav-conn-info{flex:1}
+.itav-conn-name{font-size:10px;font-weight:600;color:var(--text)}
+.itav-conn-detail{font-size:8px;color:var(--text-muted)}
+.itav-disconnect-btn{padding:4px 8px;border-radius:4px;border:1px solid var(--red);background:rgba(220,38,38,.1);color:var(--red);font-size:8px;font-weight:700;cursor:pointer}
+
+
+/* v3: Topbar IP/Remote/USB pills */
+.ip-pill,.remote-pill,.usb-pill{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:9px;font-weight:600}
+.usb-pill:hover{border-color:var(--violet);color:var(--violet)}
+/* v3: P2P status indicator */
+.p2p-indicator{display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:4px;font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.p2p-idle{background:var(--surface-3);color:var(--text-muted)}
+.p2p-connecting{background:rgba(234,179,8,.2);color:var(--yellow)}
+.p2p-active{background:rgba(5,150,105,.2);color:var(--green)}
+
+</style>
+</head>
+<body>
+<div class="page-overlay" id="loginPage" style="display:flex;">
+<div class="login-container"><div class="login-card">
+<div class="login-logo">AV<span>Control</span> <span style="font-size:10px;color:var(--text-muted)">v3</span><span>Control</span></div>
+<div class="login-subtitle">Sign in to manage your AV system</div>
+<div class="login-error" id="loginError"></div>
+<div class="login-success" id="loginSuccess"></div>
+<div class="form-group"><div class="form-label">Username</div><input type="text" class="form-input" id="loginUsername" value="admin" placeholder="Username"></div>
+<div class="form-group"><div class="form-label">Password</div><input type="password" class="form-input" id="loginPassword" value="admin" placeholder="Password"></div>
+<button class="modal-btn modal-btn-primary" style="width:100%;margin-top:6px;" id="loginBtn">Sign In</button>
+<div style="text-align:center;margin-top:14px;font-size:10px;color:var(--text-muted)">Default: admin / admin</div>
+</div></div></div>
+<div id="mainApp" style="display:none;">
+<div class="topbar">
+<div class="topbar-left"><div class="topbar-logo">AV<span>Control</span></div>
+<div class="topbar-status"><div class="status-dot" id="connDot"></div><span id="connText">Connecting...</span></div></div>
+<div class="topbar-right">
+<div class="wifi-pill" id="wifiPill">WiFi <span id="wifiText">Checking...</span></div>
+<button class="topbar-btn" onclick="showScanner()">Scan Network</button>
+<button class="topbar-btn" id="masterPowerBtn" onclick="toggleAllPower()">All: <span id="masterPowerLabel">-</span></button>
+<div class="user-pill" onclick="showProfile()">User <span id="userPillName">User</span></div>
+<button class="topbar-btn" onclick="showSettings()">Settings</button>
+</div></div>
+<div class="main-layout">
+<div class="diagram-area"><div class="diagram" id="diagram"></div></div>
+<div class="control-sidebar" id="sidebar">
+<div class="sidebar-header"><div class="sidebar-title" id="sidebarTitle">Rooms</div><button class="sidebar-close" onclick="closeSidebar()">&times;</button></div>
+<div class="sidebar-tabs">
+<div class="sidebar-tab active" id="tab-rooms" onclick="switchTab('rooms')">Rooms</div>
+<div class="sidebar-tab" id="tab-mixer" onclick="switchTab('mixer')">Mixer</div>
+<div class="sidebar-tab" id="tab-media" onclick="switchTab('media')">Media</div>
+<div class="sidebar-tab" id="tab-output" onclick="switchTab('output')">&#x1F50A; Output</div>
+<div class="sidebar-tab" id="tab-screen" onclick="switchTab('screen')">Screen</div>
+<div class="sidebar-tab" id="tab-itav" onclick="switchTab('itav')">IT/AV</div>
+<div class="sidebar-tab" id="tab-scan" onclick="switchTab('scan')">Scan</div>
+<div class="sidebar-tab" id="tab-wifi" onclick="switchTab('wifi')">WiFi</div>
+<div class="sidebar-tab" id="tab-cast" onclick="switchTab('cast')">Cast</div>
+<div class="sidebar-tab" id="tab-usb" onclick="switchTab('usb')">USB</div>
+<div class="sidebar-tab" id="tab-displays" onclick="switchTab('displays')">Displays</div>
+</div><div class="sidebar-body">
+<div class="tab-panel active" id="panel-rooms"><div id="roomList"></div><div id="roomControls" style="display:none;margin-top:10px;"></div></div>
+
+<!-- MIXER TAB -->
+<div class="tab-panel" id="panel-mixer">
+<div class="control-group"><div class="control-label">Room Mixer & EQ</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Select a room from the Rooms tab first, then adjust volume, EQ, and balance here.</div>
+<div id="mixerContent"><div class="device-empty">Select a room to adjust mixer</div></div>
+</div>
+</div>
+<!-- MEDIA TAB -->
+<div class="tab-panel" id="panel-media">
+<div class="control-group"><div class="control-label">Media Player</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Play audio from local files, URL, USB, or YouTube and stream to rooms.</div>
+<div id="mediaContent"><div class="device-empty">Select a room to control media player</div></div>
+</div>
+</div>
+<!-- SCREEN SHARE TAB -->
+<div class="tab-panel" id="panel-output">
+<div class="control-group"><div class="control-label">Audio Output Router</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Select multiple outputs to play audio simultaneously. Audio plays on this PC AND streams to connected browsers via WiFi.</div>
+<div class="control-label" style="margin-top:8px">Output Devices</div>
+<div id="audioOutputList"><div class="device-empty">Scanning...</div></div>
+<div class="control-label" style="margin-top:10px">Input Sources (Microphones)</div>
+<div id="audioInputList"><div class="device-empty">Scanning...</div></div>
+<div class="control-label" style="margin-top:10px">Display Outputs</div>
+<div id="displayOutputList"><div class="device-empty">Scanning...</div></div>
+<div style="margin-top:12px;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px">
+<div style="font-size:9px;font-weight:700;color:var(--text);margin-bottom:6px">&#x1F310; Multi-Output Status</div>
+<div id="multiOutputStatus" style="font-size:9px;color:var(--text-muted)">
+No outputs selected. Choose outputs above to enable simultaneous playback.
+</div>
+<div id="activeOutputsList" style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap"></div>
+</div>
+<div style="margin-top:8px;display:flex;gap:6px">
+<button class="modal-btn modal-btn-primary" style="flex:1;padding:8px;font-size:10px" onclick="refreshAudioDevices()">&#x1F504; Refresh Devices</button>
+<button class="modal-btn modal-btn-secondary" style="flex:1;padding:8px;font-size:10px" onclick="streamToBrowser()">&#x1F310; Stream to Browser</button>
+</div>
+</div></div>
+
+<div class="tab-panel" id="panel-screen">
+<div class="control-group"><div class="control-label">Screen Projection</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Share your desktop or application window to a room or display.</div>
+<div id="screenContent"><div class="device-empty">Select a room to start screen sharing</div></div>
+</div>
+</div>
+<!-- IT/AV TAB -->
+<div class="tab-panel" id="panel-itav">
+<div class="control-group"><div class="control-label">IT &amp; AV Support</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Remote connect to IPTV, Windows, Android, and other devices on your network.</div>
+<div id="itavContent"></div>
+</div>
+</div>
+<div class="tab-panel" id="panel-scan">
+<div class="control-group"><div class="control-label">Network Scanner</div>
+<button class="topbar-btn" id="startScanBtn" onclick="startScan()" style="width:100%;justify-content:center">Scan Network Now</button>
+<div class="scanner-progress" id="scannerProgress" style="display:none;margin-top:8px"><div class="scanner-progress-bar"><div class="scanner-progress-fill" id="scannerProgressFill"></div></div><div class="scanner-progress-text" id="scannerProgressText">Scanning...</div></div>
+<div class="scanner-status" id="scannerStatus" style="margin-top:8px"><div class="scanner-status-text">Tap scan to discover devices</div></div>
+<div class="filter-row" id="deviceFilters" style="display:none"></div>
+<div class="device-list" id="deviceList"><div class="device-empty">No scan results yet</div></div>
+</div></div>
+<div class="tab-panel" id="panel-wifi">
+<div class="control-group"><div class="control-label">&#x1F4F6; WiFi Status</div>
+<div class="wifi-info-card"><div class="wifi-info-row"><span class="wifi-info-label">Status</span><span class="wifi-info-value" id="wifiStatusText">Checking...</span></div>
+<div class="wifi-info-row" style="display:none" id="wifiSsidRow"><span class="wifi-info-label">Network (SSID)</span><span class="wifi-info-value" id="wifiSsid"></span></div>
+<div class="wifi-info-row" style="display:none" id="wifiSignalRow"><span class="wifi-info-label">Signal</span><span class="wifi-info-value" id="wifiSignal"></span></div></div>
+<button class="topbar-btn" onclick="refreshWifi()" style="width:100%;justify-content:center;margin-top:6px">&#x1F504; Refresh Network Info</button></div>
+<div class="control-group"><div class="control-label">&#x1F5A7; Adapters & IP Configuration</div>
+<div id="netConnectionInfo"><div class="device-empty">Loading...</div></div></div>
+<div class="control-group"><div class="control-label">&#x1F4E1; Available WiFi Networks</div>
+<button class="topbar-btn" onclick="scanWifiNetworks()" style="width:100%;justify-content:center;margin-bottom:8px">Scan WiFi Networks</button>
+<div class="wifi-network-list" id="wifiNetworkList"><div class="device-empty">Tap scan</div></div></div>
+</div></div>
+<div class="tab-panel" id="panel-net">
+<div class="control-group"><div class="control-label">&#x1F5A8; Devices on Your Network (ARP Table)</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Shows IP and MAC addresses of all devices discovered on your local network via ARP.</div>
+<button class="topbar-btn" onclick="refreshWifi()" style="width:100%;justify-content:center;margin-bottom:10px">&#x1F504; Refresh Device List</button>
+<div class="device-list" id="arpDeviceList" style="max-height:600px"><div class="device-empty">Loading...</div></div>
+</div></div>
+<div class="tab-panel" id="panel-cast">
+<div class="control-group"><div class="control-label">Cast to Room</div><div class="cast-source-grid" id="castSourceGrid"></div></div>
+<div class="control-group"><div class="cast-target-list" id="castTargetList"><div class="device-empty">No rooms with displays</div></div></div>
+</div></div>
+<div class="tab-panel" id="panel-usb">
+<div class="control-group"><div class="control-label">USB Devices</div>
+<button class="topbar-btn" onclick="scanUsb()" style="width:100%;justify-content:center;margin-bottom:10px">Scan USB</button>
+<div id="usbDeviceList"><div class="device-empty">Tap scan</div></div></div>
+</div>
+
+<!-- DISPLAYS TAB -->
+<div class="tab-panel" id="panel-displays">
+<div class="control-group"><div class="control-label">Display Scanner</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Scan for wireless displays (Chromecast, AirPlay, DLNA, Miracast) and wired monitors. Group them for synchronized multi-screen output.</div>
+<button class="topbar-btn" id="scanDisplaysBtn" onclick="scanDisplays()" style="width:100%;justify-content:center;margin-bottom:10px">&#x1F50D; Scan for Displays</button>
+<div id="displayScanProgress" style="display:none;margin-bottom:8px">
+  <div class="scanner-progress-bar"><div class="scanner-progress-fill" id="displayScanProgressFill" style="width:0%"></div></div>
+  <div style="font-size:8px;color:var(--text-muted);margin-top:4px" id="displayScanProgressText">Scanning...</div>
+</div>
+<div id="displayScanStats" style="display:none;margin-bottom:10px;padding:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;font-size:9px">
+  <div style="display:flex;justify-content:space-between"><span>Wired:</span><span id="dispStatWired">0</span></div>
+  <div style="display:flex;justify-content:space-between"><span>Wireless:</span><span id="dispStatWireless">0</span></div>
+  <div style="display:flex;justify-content:space-between"><span>Chromecast:</span><span id="dispStatCC">0</span></div>
+  <div style="display:flex;justify-content:space-between"><span>AirPlay:</span><span id="dispStatAP">0</span></div>
+  <div style="display:flex;justify-content:space-between"><span>DLNA:</span><span id="dispStatDLNA">0</span></div>
+</div>
+</div>
+
+<div class="control-group"><div class="control-label">Wired Displays (Monitors)</div>
+<div id="wiredDisplayList"><div class="device-empty">Tap scan to detect</div></div></div>
+
+<div class="control-group"><div class="control-label">Wireless Displays</div>
+<div id="wirelessDisplayList"><div class="device-empty">Tap scan to discover</div></div></div>
+
+<div class="control-group"><div class="control-label">Display Groups</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Create groups of displays for synchronized multi-screen output. Drag displays into groups.</div>
+<button class="topbar-btn" onclick="createDisplayGroup()" style="width:100%;justify-content:center;margin-bottom:10px">&#x2795; Create Group</button>
+<div id="displayGroupList"><div class="device-empty">No groups yet</div></div></div>
+
+<div class="control-group"><div class="control-label">Quick Cast</div>
+<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Cast the current media source to a display or group.</div>
+<div id="quickCastTargets"><div class="device-empty">Scan displays first</div></div>
+</div>
+</div>
+
+</div></div></div></div></div></div>
+
+<!-- USB Detail Overlay -->
+<div class="page-overlay" id="usbPanel">
+<div class="page-header"><div class="page-header-title">USB & Device Connections</div><button class="page-back" onclick="toggleUsbPanel()">&larr; Back</button></div>
+<div class="page-body">
+<div class="settings-section"><div class="settings-section-title">USB Storage Drives</div><div id="usbStorageList"><div class="device-empty">Scanning...</div></div></div>
+<div class="settings-section"><div class="settings-section-title">Printers</div><div id="usbPrinterList"><div class="device-empty">Scanning...</div></div></div>
+<div class="settings-section"><div class="settings-section-title">Phone / Tethering</div><div id="usbPhoneList"><div class="device-empty">Scanning...</div></div></div>
+<div class="settings-section"><div class="settings-section-title">USB Network Adapters / Dongles</div><div id="usbNetAdapterList"><div class="device-empty">Scanning...</div></div></div>
+<div class="settings-section"><div class="settings-section-title">Network Speed & Bandwidth</div><div id="netSpeedList"><div class="device-empty">Measuring...</div></div></div>
+<div class="settings-section"><div class="settings-section-title">Internet Speed</div><div id="internetSpeedDisplay"><div class="device-empty">Testing...</div></div></div>
+</div></div>
+<div class="modal-overlay" id="assignModal">
+<div class="modal"><div class="modal-title" id="assignModalTitle">Assign Device</div>
+<div class="modal-subtitle" id="assignModalSubtitle">Choose role and room</div>
+<div class="modal-section"><div class="modal-section-title">Device Role</div>
+<div class="role-grid">
+<div class="role-option" onclick="selectRole('display',this)" data-role="display">Display</div>
+<div class="role-option" onclick="selectRole('speaker',this)" data-role="speaker">Speaker</div>
+<div class="role-option" onclick="selectRole('mic',this)" data-role="mic">Microphone</div>
+<div class="role-option" onclick="selectRole('source',this)" data-role="source">Source</div>
+</div></div>
+<div class="modal-section"><div class="modal-section-title">Target Room</div><div class="room-select-grid" id="assignRoomGrid"></div></div>
+<div class="modal-actions"><button class="modal-btn modal-btn-secondary" onclick="closeAssignModal()">Cancel</button><button class="modal-btn modal-btn-primary" onclick="confirmAssign()">Assign</button></div>
+</div></div>
+<div class="page-overlay" id="profilePage">
+<div class="page-header"><div class="page-header-title">My Profile</div><button class="page-back" onclick="hideProfile()">&larr; Back</button></div>
+<div class="page-body">
+<div class="profile-card"><div class="profile-avatar" id="profileAvatar">A</div><div class="profile-info"><div class="profile-name" id="profileName">Admin</div><div class="profile-email" id="profileEmail">admin@avcontrol.local</div><span class="profile-role" id="profileRole">Administrator</span></div></div>
+<div class="settings-section"><div class="settings-section-title">System Statistics</div>
+<div class="settings-row"><span class="settings-row-label">Rooms</span><span class="settings-row-value" id="statRooms">5</span></div>
+<div class="settings-row"><span class="settings-row-label">Active</span><span class="settings-row-value" id="statActive">0</span></div>
+<div class="settings-row"><span class="settings-row-label">Devices</span><span class="settings-row-value" id="statDevices">0</span></div></div>
+<div class="settings-section"><div class="settings-section-title">Change Password</div>
+<div class="form-group"><div class="form-label">Current</div><input type="password" class="form-input" id="chgOldPass"></div>
+<div class="form-group"><div class="form-label">New</div><input type="password" class="form-input" id="chgNewPass"></div>
+<button class="settings-btn primary" onclick="changePassword()">Update</button></div>
+<div class="settings-section"><button class="settings-btn danger" onclick="doLogout()">Sign Out</button></div>
+</div></div>
+<div class="page-overlay" id="settingsPage">
+<div class="page-header"><div class="page-header-title">Settings</div><button class="page-back" onclick="hideSettings()">&larr; Back</button></div>
+<div class="page-body">
+<div class="settings-section"><div class="settings-section-title">Rooms</div><div id="settingsRoomList"></div></div>
+<div class="settings-section"><div class="settings-section-title">Sources</div><div id="settingsSourceList"></div></div>
+<div class="settings-section"><div class="settings-section-title">Data</div>
+<div class="settings-row"><span class="settings-row-label">Export Config</span><button class="settings-btn" onclick="exportConfig()">Export</button></div>
+<div class="settings-row"><span class="settings-row-label">Reset</span><button class="settings-btn danger" onclick="resetSettings()">Reset</button></div></div>
+<div class="settings-section"><div class="settings-section-title">About</div>
+<div class="settings-row"><span class="settings-row-label">Version</span><span class="settings-row-value">AV Control v2.0</span></div></div>
+</div></div>
+
+<script>
+var state={rooms:{},sources:{},remote_connections:{}};
+var selectedRoom=null,ws=null,scanPollInterval=null;
+var currentFilter="all",scannedDevices=[];
+var assignDevice=null,assignRole=null,assignRoom=null;
+var castSource="source_1";
+var currentUser=null;
+var dragSrcRoomId=null;
+var USERS={"admin":{password:"admin",name:"Admin",email:"admin@avcontrol.local",role:"Administrator"}};
+var ROOM_COLORS=["#3b82f6","#3b82f6","#8b5cf6","#10b981","#f59e0b"];
+var EQ_PRESETS={flat:{bass:0,mid:0,treble:0},music:{bass:4,mid:2,treble:3},movie:{bass:6,mid:0,treble:2},voice:{bass:-2,mid:5,treble:1}};
+
+function doLogin(){
+  var u=document.getElementById("loginUsername").value.trim();
+  var p=document.getElementById("loginPassword").value;
+  document.getElementById("loginError").style.display="none";
+  if(!u||!p){document.getElementById("loginError").textContent="Enter credentials";document.getElementById("loginError").style.display="block";return;}
+  var user=USERS[u];
+  if(!user||user.password!==p){document.getElementById("loginError").textContent="Invalid credentials";document.getElementById("loginError").style.display="block";return;}
+  currentUser={username:u,name:user.name,email:user.email,role:user.role};
+  document.getElementById("loginSuccess").textContent="Welcome, "+user.name+"!";
+  document.getElementById("loginSuccess").style.display="block";
+  setTimeout(function(){document.getElementById("loginPage").style.display="none";document.getElementById("mainApp").style.display="block";document.getElementById("userPillName").textContent=user.name;init();},800);
+}
+function doLogout(){
+  currentUser=null;if(ws){ws.close();ws=null;}
+  document.getElementById("mainApp").style.display="none";
+  document.getElementById("profilePage").classList.remove("open");
+  document.getElementById("settingsPage").classList.remove("open");
+  document.getElementById("loginPage").style.display="flex";
+  document.getElementById("loginPassword").value="";
+}
+function showProfile(){
+  if(!currentUser)return;
+  document.getElementById("profileAvatar").textContent=currentUser.name.charAt(0);
+  document.getElementById("profileName").textContent=currentUser.name;
+  document.getElementById("profileRole").textContent=currentUser.role;
+  updateStats();
+  document.getElementById("profilePage").classList.add("open");
+}
+function hideProfile(){document.getElementById("profilePage").classList.remove("open");}
+function showSettings(){renderSettingsRooms();document.getElementById("settingsPage").classList.add("open");}
+function hideSettings(){document.getElementById("settingsPage").classList.remove("open");}
+function renderSettingsRooms(){
+  var c=document.getElementById("settingsRoomList");
+  var rooms=Object.values(state.rooms);c.innerHTML="";
+  rooms.forEach(function(r){
+    var d=document.createElement("div");d.className="settings-row";
+    d.innerHTML="<span>"+r.name+" (Group: "+(r.group||"None")+")</span>";
+    c.appendChild(d);
+  });
+}
+function exportConfig(){var d={rooms:state.rooms,sources:state.sources};var b=new Blob([JSON.stringify(d,null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="av-config-v3.json";a.click();}
+function resetSettings(){if(confirm("Reset?"))alert("Reset!");}
+function updateStats(){var r=Object.values(state.rooms);var a=r.filter(function(x){return x.power;}).length;var e;e=document.getElementById("statRooms");if(e)e.textContent=r.length;e=document.getElementById("statActive");if(e)e.textContent=a;e=document.getElementById("statDevices");if(e)e.textContent=scannedDevices.length;}
+
+function connectWS(){
+  var proto=location.protocol==="https:"?"wss":"ws";
+  ws=new WebSocket(proto+"://"+location.host+"/ws");
+  ws.onopen=function(){document.getElementById("connDot").className="status-dot connected";document.getElementById("connText").textContent="Connected";};
+  ws.onmessage=function(evt){
+      try{var d=JSON.parse(evt.data);
+        if(d.rooms){state.rooms=d.rooms||state.rooms;state.sources=d.sources||state.sources;state.remote_connections=d.remote_connections||state.remote_connections;renderAll();}
+        if(d.type==="room_update"&&d.room){state.rooms[d.room.id]=d.room;renderDiagram();if(selectedRoom===d.room.id){updateSidebarControls();updateMixerPanel();updateMediaPanel();updateScreenPanel();}updateMasterPowerBtn();}
+        if(d.type==="remote_update"){state.remote_connections=d.remote_connections||state.remote_connections;renderItavPanel();}
+        if(d.type==="display_scan_complete"){
+          displayScanResults.all=d.displays||[];
+          displayScanResults.wired=d.wired||[];
+          displayScanResults.wireless=d.wireless||[];
+          displayScanResults.stats=d.stats||{};
+          renderWiredDisplays();renderWirelessDisplays();renderQuickCastTargets();
+        }
+        if(d.type==="display_update"){renderWirelessDisplays();}
+        if(d.type==="display_group_update"){loadDisplayGroups();}
+      }catch(e){}
+    };
+  ws.onclose=function(){document.getElementById("connDot").className="status-dot error";document.getElementById("connText").textContent="Reconnecting...";setTimeout(connectWS,2000);};
+}
+function sendWS(msg){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(msg));}
+
+function toggleRoomPower(id){var r=state.rooms[id];if(!r)return;sendWS({type:"update_room",room_id:id,update:{power:!r.power}});}
+function setSource(id,sid){sendWS({type:"update_room",room_id:id,update:{source_id:sid}});}
+function setVolume(id,v){sendWS({type:"update_room",room_id:id,update:{audio_volume:parseInt(v)}});}
+function toggleMute(id){var r=state.rooms[id];if(!r)return;sendWS({type:"update_room",room_id:id,update:{audio_muted:!r.audio_muted}});}
+function setMicVolume(id,v){sendWS({type:"update_room",room_id:id,update:{mic_volume:parseInt(v)}});}
+function toggleMic(id){var r=state.rooms[id];if(!r)return;sendWS({type:"update_room",room_id:id,update:{mic_active:!r.mic_active}});}
+function toggleAllPower(){var allOn=Object.values(state.rooms).every(function(r){return r.power;});fetch("/api/all/power?power="+(!allOn),{method:"POST"});}
+function updateMasterPowerBtn(){var b=document.getElementById("masterPowerBtn");var l=document.getElementById("masterPowerLabel");var r=Object.values(state.rooms);if(!r.length)return;var allOn=r.every(function(x){return x.power;});if(allOn){b.classList.add("all-on");l.textContent="ON";}else{b.classList.remove("all-on");l.textContent="OFF";}}
+
+// ─── Switch Tab (handles new tabs) ───
+function switchTab(n){
+  document.querySelectorAll(".sidebar-tab").forEach(function(t){t.classList.remove("active");});
+  document.querySelectorAll(".tab-panel").forEach(function(p){p.classList.remove("active");});
+  var tabEl=document.getElementById("tab-"+n);
+  if(tabEl)tabEl.classList.add("active");
+  var panelEl=document.getElementById("panel-"+n);
+  if(panelEl)panelEl.classList.add("active");
+  if(n==="wifi"||n==="net")refreshWifi();
+  if(n==="cast")renderCastPanel();
+  if(n==="usb")scanUsb();
+  if(n==="itav")renderItavPanel();
+  if(n==="mixer")updateMixerPanel();
+  if(n==="media")updateMediaPanel();
+  if(n==="screen")updateScreenPanel();
+}
+
+function showScanner(){switchTab("scan");}
+function closeSidebar(){selectedRoom=null;document.getElementById("roomList").style.display="block";document.getElementById("roomControls").style.display="none";renderDiagram();}
+function renderAll(){renderDiagram();renderRoomList();updateMasterPowerBtn();updateStats();}
+
+// ─── Drag & Drop ───
+function setupDragAndDrop(){
+  document.querySelectorAll(".room-card").forEach(function(card){
+    card.setAttribute("draggable","true");
+    card.addEventListener("dragstart",function(e){dragSrcRoomId=card.getAttribute("data-rid");card.classList.add("dragging");e.dataTransfer.effectAllowed="move";});
+    card.addEventListener("dragend",function(){card.classList.remove("dragging");dragSrcRoomId=null;});
+  });
+  document.querySelectorAll(".sync-group").forEach(function(group){
+    group.addEventListener("dragover",function(e){e.preventDefault();e.dataTransfer.dropEffect="move";group.classList.add("drag-over");});
+    group.addEventListener("dragleave",function(){group.classList.remove("drag-over");});
+    group.addEventListener("drop",function(e){e.preventDefault();group.classList.remove("drag-over");var rid=dragSrcRoomId;if(!rid)return;var gid=group.getAttribute("data-group");sendWS({type:"join_group",room_id:rid,group_id:gid});});
+  });
+  document.querySelectorAll(".unjoined-zone").forEach(function(zone){
+    zone.addEventListener("dragover",function(e){e.preventDefault();e.dataTransfer.dropEffect="move";zone.classList.add("drag-over");});
+    zone.addEventListener("dragleave",function(){zone.classList.remove("drag-over");});
+    zone.addEventListener("drop",function(e){e.preventDefault();zone.classList.remove("drag-over");var rid=dragSrcRoomId;if(!rid)return;sendWS({type:"unjoin_group",room_id:rid});});
+  });
+}
+
+function buildRoomCard(room,idx){
+  var color=ROOM_COLORS[idx%ROOM_COLORS.length];
+  var src=state.sources[room.source_id];
+  var on=room.power?"on":"off";
+  var sel=selectedRoom===room.id?"selected":"";
+  var op=room.power?0.3:0.05;
+  var content="";
+  if(room.source_id==="source_1")content='<text x="31" y="20" text-anchor="middle" fill="#fff" font-size="7">4K</text>';
+  return '<div class="room-card '+on+' '+sel+'" data-rid="'+room.id+'"><div class="drag-handle">::</div><div class="room-power-dot"></div><div class="room-num">'+room.name+'</div><svg class="tv-icon" viewBox="0 0 62 40" fill="none"><rect x="1" y="1" width="60" height="34" rx="3" stroke="#475569" stroke-width="1.5" fill="#0f172a"/><rect x="4" y="4" width="54" height="24" rx="1.5" fill="'+color+'" opacity="'+op+'"/>'+content+'<rect x="26" y="35" width="10" height="2" rx="1" fill="#475569"/><rect x="20" y="37" width="22" height="1.5" rx="0.75" fill="#374151"/></svg><div class="source-display">'+(src?src.name:"-")+'</div></div>';
+}
+
+function renderDiagram(){
+  var d=document.getElementById("diagram");if(!d)return;
+  var roomArr=Object.values(state.rooms);
+  if(!roomArr.length){d.innerHTML='<div class="device-empty">No rooms</div>';return;}
+  var groups={};var unjoined=[];
+  roomArr.forEach(function(r){if(r.group){if(!groups[r.group])groups[r.group]=[];groups[r.group].push(r);}else unjoined.push(r);});
+  var gh="";
+  Object.keys(groups).forEach(function(gid){
+    gh+='<div class="sync-group" data-group="'+gid+'"><div class="sync-tag">Sync Group '+gid+'</div><div class="sync-rooms">';
+    groups[gid].forEach(function(r,i){gh+=buildRoomCard(r,i);});
+    gh+="</div></div>";
+  });
+  var uh='<div class="unjoined-zone" data-group="unjoined"><div class="unjoined-tag">Unjoined (drag here to leave group)</div><div class="unjoined-rooms">';
+  unjoined.forEach(function(r,i){uh+=buildRoomCard(r,i);});
+  uh+="</div></div>";
+  d.innerHTML='<div class="d-section"><div class="d-section-header"><div class="d-section-tag tag-control">01 - Control</div><div class="d-section-line"></div></div><div class="d-section-body"><div class="ctrl-row"><div class="device-col"><div style="font-size:28px">&#x1F4F1;</div><div class="device-label">Controller</div></div><div class="server-box"><div class="server-info"><div class="server-name">AV Server v3</div><div class="server-badges"><span class="sb sb-4k">4K</span><span class="sb sb-p">5 ROOMS</span></div></div></div></div></div></div><div class="d-section"><div class="d-section-header"><div class="d-section-tag tag-rooms">02 - Rooms (drag to join/unjoin)</div><div class="d-section-line"></div></div><div class="d-section-body"><div class="rooms-layout">'+gh+uh+'</div></div></div>';
+  d.querySelectorAll(".room-card").forEach(function(el){el.addEventListener("click",function(){selectRoom(el.getAttribute("data-rid"));});});
+  setupDragAndDrop();
+}
+
+function selectRoom(id){
+  selectedRoom=id;
+  document.getElementById("roomList").style.display="none";
+  document.getElementById("roomControls").style.display="block";
+  document.querySelectorAll(".sidebar-tab").forEach(function(t){t.classList.remove("active");});
+  document.querySelectorAll(".tab-panel").forEach(function(p){p.classList.remove("active");});
+  document.getElementById("tab-rooms").classList.add("active");
+  document.getElementById("panel-rooms").classList.add("active");
+  renderDiagram();
+  updateSidebarControls();
+  updateMixerPanel();
+  updateMediaPanel();
+  updateScreenPanel();
+}
+
+function renderRoomList(){
+  var c=document.getElementById("roomList");if(!c)return;
+  var rooms=Object.values(state.rooms);
+  if(!rooms.length){c.innerHTML='<div class="device-empty">No rooms</div>';return;}
+  var h='<div class="control-label" style="margin-bottom:10px">All Rooms</div>';
+  rooms.forEach(function(room){
+    var grp=room.group?' <span style="color:var(--green)">['+room.group+']</span>':'';
+    h+='<div class="room-list-item" data-rid="'+room.id+'"><div class="rli-left"><div class="rli-indicator '+(room.power?"on":"")+'"></div><div><div class="rli-name">'+room.name+grp+'</div><div class="rli-source">'+(state.sources[room.source_id]?state.sources[room.source_id].name:"-")+'</div></div></div><div style="font-size:10px;font-weight:700;color:var(--cyan)">'+(room.audio_muted?"MUTE":room.audio_volume+"%")+'</div></div>';
+  });
+  c.innerHTML=h;
+  c.querySelectorAll(".room-list-item").forEach(function(el){el.addEventListener("click",function(){selectRoom(el.getAttribute("data-rid"));});});
+}
+
+function updateSidebarControls(){
+  var room=state.rooms[selectedRoom];if(!room)return;
+  document.getElementById("sidebarTitle").textContent=room.name+" Controls";
+  var srcs=Object.values(state.sources);
+  var h="";
+  if(room.group)h+='<div class="sync-banner"><div class="sync-banner-text">&#x1F517; Sync Group '+room.group+' — drag card to move between groups</div></div>';
+  h+='<div class="control-group"><div class="control-label">Power</div><div class="power-toggle"><div class="power-toggle-label">'+(room.power?"ON":"OFF")+'</div><div class="toggle-switch '+(room.power?"on":"")+'" data-action="power" data-room="'+room.id+'"></div></div></div>';
+  h+='<div class="control-group"><div class="control-label">Source</div><div class="source-grid">';
+  srcs.forEach(function(s){h+='<div class="source-option '+(room.source_id===s.id?"active":"")+'" data-action="src" data-room="'+room.id+'" data-src="'+s.id+'"><div class="source-icon">'+s.icon+'</div><div class="source-name">'+s.name+'</div></div>';});
+  h+='</div></div>';
+  h+='<div class="control-group"><div class="control-label">Volume</div><div class="slider-control"><div class="slider-header"><div class="slider-value">'+room.audio_volume+'%</div><button class="mute-btn '+(room.audio_muted?"muted":"")+'" data-action="mute" data-room="'+room.id+'">'+(room.audio_muted?"MUTE":"Sound")+'</button></div><input type="range" min="0" max="100" value="'+room.audio_volume+'" data-action="vol" data-room="'+room.id+'"></div></div>';
+  h+='<div class="control-group"><div class="control-label">Mic</div><div class="power-toggle"><div class="power-toggle-label">'+(room.mic_active?"Active":"Off")+'</div><div class="toggle-switch '+(room.mic_active?"on":"")+'" data-action="mic" data-room="'+room.id+'"></div></div><div class="slider-control"><div class="slider-header"><div class="slider-value">'+room.mic_volume+'%</div></div><input type="range" min="0" max="100" value="'+room.mic_volume+'" data-action="micvol" data-room="'+room.id+'"></div></div>';
+  h+='<div class="control-group"><div class="control-label">Assigned Devices</div>';
+  if(room.display_device)h+='<div class="wifi-info-card" style="margin-bottom:4px"><div class="wifi-info-row"><span class="wifi-info-label">Display</span><span class="wifi-info-value">'+(room.display_device.name||room.display_device.ip)+'</span></div></div>';
+  if(room.speaker_device)h+='<div class="wifi-info-card" style="margin-bottom:4px"><div class="wifi-info-row"><span class="wifi-info-label">Speaker</span><span class="wifi-info-value">'+(room.speaker_device.name||room.speaker_device.ip)+'</span></div></div>';
+  if(!room.display_device&&!room.speaker_device)h+='<div class="device-empty">No devices assigned</div>';
+  h+='</div>';
+  document.getElementById("roomControls").innerHTML=h;
+  document.querySelectorAll("#roomControls [data-action]").forEach(function(el){
+    var action=el.getAttribute("data-action");var rid=el.getAttribute("data-room");
+    if(action==="power")el.addEventListener("click",function(){toggleRoomPower(rid);});
+    if(action==="mute")el.addEventListener("click",function(){toggleMute(rid);});
+    if(action==="mic")el.addEventListener("click",function(){toggleMic(rid);});
+    if(action==="src")el.addEventListener("click",function(){setSource(rid,el.getAttribute("data-src"));});
+    if(action==="vol")el.addEventListener("input",function(){setVolume(rid,el.value);});
+    if(action==="micvol")el.addEventListener("input",function(){setMicVolume(rid,el.value);});
+  });
+}
+
+// ═══════════════════════════════════════════
+// MIXER / EQ PANEL
+// ═══════════════════════════════════════════
+function updateMixerPanel(){
+  var room=state.rooms[selectedRoom];if(!room){document.getElementById("mixerContent").innerHTML='<div class="device-empty">Select a room to adjust mixer</div>';return;}
+  var h='<div class="mixer-box"><div class="mixer-header"><div class="mixer-title">'+room.name+' Mixer</div>';
+  h+='<select class="mixer-preset-select" onchange="applyEqPreset(this.value)"><option value="flat" '+(room.audio_preset==="flat"?"selected":"")+'>Flat</option><option value="music" '+(room.audio_preset==="music"?"selected":"")+'>Music</option><option value="movie" '+(room.audio_preset==="movie"?"selected":"")+'>Movie</option><option value="voice" '+(room.audio_preset==="voice"?"selected":"")+'>Voice</option></select></div>';
+  h+='<div class="eq-bands">';
+  h+='<div class="eq-band"><div class="eq-band-label">Bass</div><div class="eq-slider-wrap"><input type="range" class="eq-slider" min="-10" max="10" value="'+(room.eq_bass||0)+'" oninput="setEqBass(this.value)"></div><div class="eq-band-value">'+(room.eq_bass?room.eq_bass:"0")+'</div></div>';
+  h+='<div class="eq-band"><div class="eq-band-label">Mid</div><div class="eq-slider-wrap"><input type="range" class="eq-slider" min="-10" max="10" value="'+(room.eq_mid||0)+'" oninput="setEqMid(this.value)"></div><div class="eq-band-value">'+(room.eq_mid?room.eq_mid:"0")+'</div></div>';
+  h+='<div class="eq-band"><div class="eq-band-label">Treble</div><div class="eq-slider-wrap"><input type="range" class="eq-slider" min="-10" max="10" value="'+(room.eq_treble||0)+'" oninput="setEqTreble(this.value)"></div><div class="eq-band-value">'+(room.eq_treble?room.eq_treble:"0")+'</div></div>';
+  h+='</div>';
+  h+='<div class="mixer-vol-row"><span class="mixer-vol-label">Volume</span><input type="range" class="mixer-vol-slider" min="0" max="100" value="'+room.audio_volume+'" oninput="setVolume(\''+room.id+'\',this.value)"><span class="mixer-vol-val">'+room.audio_volume+'%</span></div>';
+  h+='<div class="mixer-vol-row"><span class="mixer-vol-label">Mute</span><button class="mute-btn '+(room.audio_muted?"muted":"")+'" onclick="toggleMute(\''+room.id+'\')">'+(room.audio_muted?"UNMUTE":"MUTE")+'</button></div>';
+  h+='<div class="balance-row"><span class="balance-label">Balance</span><span class="balance-l">L</span><input type="range" min="-10" max="10" value="'+(room.balance||0)+'" oninput="setBalance(this.value)"><span class="balance-r">R</span><span style="font-size:9px;color:var(--cyan);width:20px;text-align:center">'+(room.balance?room.balance:"0")+'</span></div>';
+  h+='</div>';
+  h+='<div class="mixer-box"><div class="mixer-header"><div class="mixer-title">Microphone</div></div>';
+  h+='<div class="mixer-vol-row"><span class="mixer-vol-label">Mic Vol</span><input type="range" class="mixer-vol-slider" min="0" max="100" value="'+room.mic_volume+'" oninput="setMicVolume(\''+room.id+'\',this.value)"><span class="mixer-vol-val">'+room.mic_volume+'%</span></div>';
+  h+='<div class="mixer-vol-row"><span class="mixer-vol-label">Active</span><div class="toggle-switch '+(room.mic_active?"on":"")+'" onclick="toggleMic(\''+room.id+'\')"></div></div>';
+  h+='</div>';
+  document.getElementById("mixerContent").innerHTML=h;
+}
+function setEqBass(v){sendWS({type:"update_room",room_id:selectedRoom,update:{eq_bass:parseInt(v),audio_preset:"custom"}});}
+function setEqMid(v){sendWS({type:"update_room",room_id:selectedRoom,update:{eq_mid:parseInt(v),audio_preset:"custom"}});}
+function setEqTreble(v){sendWS({type:"update_room",room_id:selectedRoom,update:{eq_treble:parseInt(v),audio_preset:"custom"}});}
+function setBalance(v){sendWS({type:"update_room",room_id:selectedRoom,update:{balance:parseInt(v)}});}
+function applyEqPreset(name){var p=EQ_PRESETS[name];if(!p)return;sendWS({type:"update_room",room_id:selectedRoom,update:{eq_bass:p.bass,eq_mid:p.mid,eq_treble:p.treble,audio_preset:name}});}
+
+// ═══════════════════════════════════════════
+// MEDIA PLAYER PANEL
+// ═══════════════════════════════════════════
+var mediaFiles=[],mediaSource="local";
+var currentPlayer=null;
+var currentPlaylist=[],currentTrackIdx=-1;
+var progressInterval=null;
+
+function updateMediaPanel(){
+  var room=state.rooms[selectedRoom];
+  if(!room){document.getElementById("mediaContent").innerHTML='<div class="device-empty">Select a room to control media player</div>';return;}
+  stopMediaPlayer();
+  var h='<div class="media-player-box">';
+  h+='<div class="mp-source-tabs">';
+  h+='<div class="mp-source-tab '+(mediaSource==="local"?"active":"")+'" onclick=\"switchMediaSource(\'local\')\">&#x1F4C1; Local</div>';
+  h+='<div class="mp-source-tab '+(mediaSource==="url"?"active":"")+'" onclick=\"switchMediaSource(\'url\')\">&#x1F517; URL</div>';
+  h+='<div class="mp-source-tab '+(mediaSource==="usb"?"active":"")+'" onclick=\"switchMediaSource(\'usb\')\">&#x1F4E1; USB</div>';
+  h+='<div class="mp-source-tab '+(mediaSource==="youtube"?"active":"")+'" onclick=\"switchMediaSource(\'youtube\')\">&#x25B6; YouTube</div>';
+  h+='</div>';
+  h+='<div id="mpPlayerContainer" style="margin-bottom:10px;height:60px;background:#0f172a;border-radius:6px;display:flex;align-items:center;justify-content:center"><div class="device-empty" style="padding:10px">Select a file to play</div></div>';
+  h+='<div class="mp-now-playing"><div class="mp-track-icon" id="mpTrackIcon">&#x266B;</div><div class="mp-track-info"><div class="mp-track-name" id="mpTrackName">No track selected</div><div class="mp-track-meta" id="mpTrackMeta">Ready</div></div></div>';
+  h+='<div class="mp-progress"><span class="mp-time" id="mpCurTime">0:00</span><div class="mp-progress-bar" id="mpProgressBar" onclick="seekMedia(event)"><div class="mp-progress-fill" id="mpProgressFill" style="width:0%"></div></div><span class="mp-time" id="mpTotalTime">0:00</span></div>';
+  h+='<div class="mp-controls">';
+  h+='<div class="mp-btn" onclick="mediaPrev()">&#x23EE;</div>';
+  h+='<div class="mp-btn play-btn" id="mpPlayBtn" onclick="mediaTogglePlay()">&#x25B6;</div>';
+  h+='<div class="mp-btn" onclick="mediaStop()">&#x23F9;</div>';
+  h+='<div class="mp-btn" onclick="mediaNext()">&#x23ED;</div>';
+  h+='</div>';
+  h+='<div class="mixer-vol-row"><span class="mixer-vol-label">Vol</span><input type="range" class="mixer-vol-slider" min="0" max="100" value="80" oninput="setPlayerVolume(this.value)"><span class="mixer-vol-val" id="mpVolVal">80%</span><button class="mute-btn" id="mpMuteBtn" onclick="toggleMute()">Sound</button></div>';
+  if(mediaSource==="local"){
+    h+='<button class="mp-folder-btn" onclick="scanLocalMedia()">&#x1F4C1; Scan Local Files (Music/Videos/Downloads)</button>';
+    h+='<div class="mp-playlist" id="mpPlaylist"></div>';
+    if(mediaFiles.length) renderMediaPlaylist();
+  } else if(mediaSource==="url"){
+    h+='<input type="text" class="mp-url-input" id="mpUrlInput" placeholder="Enter direct URL to MP3, MP4, M3U8 stream...">';
+    h+='<button class="modal-btn modal-btn-primary" style="width:100%" onclick="playFromUrl()">&#x25B6; Play URL</button>';
+  } else if(mediaSource==="usb"){
+    h+='<button class="mp-folder-btn" onclick="scanUsbMedia()">&#x1F4E1; Scan USB Drives</button>';
+    h+='<div class="mp-playlist" id="mpUsbPlaylist"></div>';
+  } else if(mediaSource==="youtube"){
+    h+='<input type="text" class="mp-url-input" id="mpYoutubeInput" placeholder="Paste YouTube URL or Video ID (dQw4w9WgXcQ)">';
+    h+='<button class="modal-btn modal-btn-primary" style="width:100%" onclick="playYoutube()">&#x25B6; Play YouTube</button>';
+    h+='<div style="font-size:9px;color:var(--text-muted);margin-top:6px">YouTube plays in embedded player</div>';
+  }
+  h+='</div>';
+  document.getElementById("mediaContent").innerHTML=h;
+}
+
+function createMediaPlayer(type,src){
+  var container=document.getElementById("mpPlayerContainer");
+  if(!container) return null;
+  stopMediaPlayer();
+  var el;
+  if(type==="video"||type==="youtube"){el=document.createElement("video");}
+  else{el=document.createElement("audio");}
+  el.id="mpPlayer";el.controls=false;el.autoplay=true;el.preload="auto";
+  el.style.width="100%";el.style.maxHeight=(type==="video")?"300px":"60px";
+  el.style.background="#000";el.style.borderRadius="6px";
+  container.innerHTML="";container.appendChild(el);
+  el.src=src;
+  el.addEventListener("loadedmetadata",function(){
+    document.getElementById("mpTotalTime").textContent=formatTime(el.duration);
+  });
+  el.addEventListener("timeupdate",function(){
+    var pct=(el.currentTime/el.duration)*100||0;
+    document.getElementById("mpProgressFill").style.width=pct+"%";
+    document.getElementById("mpCurTime").textContent=formatTime(el.currentTime);
+  });
+  el.addEventListener("play",function(){document.getElementById("mpPlayBtn").innerHTML="&#x23F8;";});
+  el.addEventListener("pause",function(){document.getElementById("mpPlayBtn").innerHTML="&#x25B6;";});
+  el.addEventListener("ended",function(){mediaNext();});
+  el.addEventListener("error",function(e){document.getElementById("mpTrackMeta").textContent="Error: cannot load file";});
+  el.volume=0.8;currentPlayer=el;return el;
+}
+function stopMediaPlayer(){
+  if(currentPlayer){try{currentPlayer.pause();currentPlayer.src="";}catch(e){}currentPlayer=null;}
+  if(progressInterval){clearInterval(progressInterval);progressInterval=null;}
+}
+function mediaTogglePlay(){if(!currentPlayer)return;if(currentPlayer.paused){currentPlayer.play();}else{currentPlayer.pause();}}
+function mediaStop(){if(!currentPlayer)return;currentPlayer.pause();currentPlayer.currentTime=0;document.getElementById("mpProgressFill").style.width="0%";document.getElementById("mpCurTime").textContent="0:00";document.getElementById("mpPlayBtn").innerHTML="&#x25B6;";}
+function mediaNext(){if(currentPlaylist.length===0)return;currentTrackIdx=(currentTrackIdx+1)%currentPlaylist.length;playTrackAtIndex(currentTrackIdx);}
+function mediaPrev(){if(currentPlaylist.length===0)return;currentTrackIdx=(currentTrackIdx-1+currentPlaylist.length)%currentPlaylist.length;playTrackAtIndex(currentTrackIdx);}
+function playTrackAtIndex(idx){
+  if(idx<0||idx>=currentPlaylist.length)return;currentTrackIdx=idx;
+  var track=currentPlaylist[idx];var ext=(track.ext||"").toLowerCase();
+  var isVideo=[".mp4",".mkv",".avi",".mov",".webm",".m4v",".ts",".wmv"].includes(ext);
+  var fileUrl="/api/media/play?path="+encodeURIComponent(track.path);
+  createMediaPlayer(isVideo?"video":"audio",fileUrl);
+  document.getElementById("mpTrackName").textContent=track.name;
+  document.getElementById("mpTrackMeta").textContent=(isVideo?"Video":"Audio")+" | "+track.size_human+" | "+(track.folder||"");
+  document.getElementById("mpTrackIcon").innerHTML=isVideo?"&#x25B6;":"&#x266B;";
+  renderMediaPlaylist();
+  sendWS({type:"update_room",room_id:selectedRoom,update:{media_current_idx:idx,media_playing:true,media_playlist:currentPlaylist,media_source:mediaSource}});
+}
+function renderMediaPlaylist(){
+  var c=document.getElementById("mpPlaylist")||document.getElementById("mpUsbPlaylist");
+  if(!c)return;
+  if(!currentPlaylist.length){c.innerHTML="<div class=\\"device-empty\\">No files found</div>";return;}
+  var h="";currentPlaylist.forEach(function(f,i){
+    var icon=[".mp4",".mkv",".avi",".mov",".webm"].includes((f.ext||"").toLowerCase())?"&#x25B6;":"&#x266B;";
+    h+="<div class=\\"mp-playlist-item "+(i===currentTrackIdx?"active":"")+"\\" onclick=\\"playTrackAtIndex("+i+")\\">";
+    h+="<span class=\\"mp-pl-icon\\">"+icon+"</span>";
+    h+="<span class=\\"mp-pl-name\\">"+f.name+"</span>";
+    h+="<span class=\\"mp-pl-dur\\">"+f.size_human+"</span></div>";
+  });
+  c.innerHTML=h;
+}
+function formatTime(sec){if(!sec||isNaN(sec))return"0:00";var m=Math.floor(sec/60);var s=Math.floor(sec%60);return m+":"+(s<10?"0":"")+s;}
+function setPlayerVolume(val){if(currentPlayer)currentPlayer.volume=val/100;var el=document.getElementById("mpVolVal");if(el)el.textContent=val+"%";}
+function toggleMute(){if(!currentPlayer)return;currentPlayer.muted=!currentPlayer.muted;var b=document.getElementById("mpMuteBtn");if(b)b.textContent=currentPlayer.muted?"MUTED":"Sound";}
+function seekMedia(e){if(!currentPlayer||!currentPlayer.duration)return;var r=e.currentTarget.getBoundingClientRect();var pct=(e.clientX-r.left)/r.width;currentPlayer.currentTime=pct*currentPlayer.duration;}
+function updateTrackInfo(){}
+function switchMediaSource(src){mediaSource=src;currentPlaylist=[];currentTrackIdx=-1;stopMediaPlayer();updateMediaPanel();}
+async function scanLocalMedia(){try{var d=(await(await fetch("/api/media/scan")).json());currentPlaylist=d.files||[];mediaFiles=currentPlaylist;sendWS({type:"update_room",room_id:selectedRoom,update:{media_source:"local",media_playlist:currentPlaylist}});updateMediaPanel();}catch(e){alert("Scan failed: "+e.message);}}
+async function scanUsbMedia(){try{var d=(await(await fetch("/api/media/scan-usb")).json());currentPlaylist=d.files||[];sendWS({type:"update_room",room_id:selectedRoom,update:{media_source:"usb",media_playlist:currentPlaylist}});updateMediaPanel();alert("Found "+currentPlaylist.length+" media files on USB");}catch(e){alert("USB scan failed");}}
+function playFromUrl(){var url=document.getElementById("mpUrlInput").value.trim();if(!url)return;currentPlaylist=[{name:url.split("/").pop()||"Stream",path:url,size_human:"Stream",ext:".stream",type:"audio"}];currentTrackIdx=0;createMediaPlayer("audio",url);document.getElementById("mpTrackName").textContent=url.split("/").pop()||"Streaming";document.getElementById("mpTrackMeta").textContent="Streaming";sendWS({type:"update_room",room_id:selectedRoom,update:{media_source:"url",media_url:url,media_playing:true}});}
+function extractYoutubeId(input){var m=input.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);if(m)return m[1];if(/^[a-zA-Z0-9_-]{11}$/.test(input.trim()))return input.trim();return null;}
+function playYoutube(){
+  var input=document.getElementById("mpYoutubeInput").value.trim();if(!input)return;
+  var vid=extractYoutubeId(input);if(!vid){alert("Invalid YouTube URL or Video ID");return;}
+  var c=document.getElementById("mpPlayerContainer");if(!c)return;
+  stopMediaPlayer();
+  c.innerHTML='<iframe id="mpPlayer" width="100%" height="300" src="https://www.youtube.com/embed/'+vid+'?autoplay=1&rel=0&modestbranding=1" style="border:none;border-radius:6px" allow="autoplay; encrypted-media" allowfullscreen></iframe>';
+  document.getElementById("mpTrackName").textContent="YouTube: "+vid;
+  document.getElementById("mpTrackMeta").textContent="Playing via YouTube";
+  document.getElementById("mpTrackIcon").innerHTML="&#x25B6;";
+  document.getElementById("mpProgressFill").style.width="0%";
+  document.getElementById("mpCurTime").textContent="LIVE";
+  document.getElementById("mpTotalTime").textContent="LIVE";
+  currentPlaylist=[{name:"YouTube: "+vid,path:input,size_human:"YouTube",ext:".youtube",type:"youtube"}];
+  currentTrackIdx=0;
+  sendWS({type:"update_room",room_id:selectedRoom,update:{media_source:"youtube",media_url:vid,media_playing:true}});
+}
+
+// ═══════════════════════════════════════════
+// // ═══════════════════════════════════════════
+// SCREEN SHARE / PROJECTION PANEL
+// ═══════════════════════════════════════════
+function updateScreenPanel(){
+  var room=state.rooms[selectedRoom];if(!room){document.getElementById("screenContent").innerHTML='<div class="device-empty">Select a room to start screen sharing</div>';return;}
+  var h='<div class="screen-share-box">';
+  h+='<div style="font-size:10px;font-weight:700;color:var(--text);margin-bottom:8px">'+room.name+' Screen Projection</div>';
+  h+='<div class="ss-mode-grid">';
+  h+='<div class="ss-mode-btn '+(room.screen_share_mode==="desktop"?"active":"")+'" onclick="setScreenMode(\'desktop\')"><div class="ss-mode-icon">&#x1F5A5;</div><div class="ss-mode-name">Full Desktop</div><div class="ss-mode-desc">Share entire screen</div></div>';
+  h+='<div class="ss-mode-btn '+(room.screen_share_mode==="window"?"active":"")+'" onclick="setScreenMode(\'window\')"><div class="ss-mode-icon">&#x2617;</div><div class="ss-mode-name">App Window</div><div class="ss-mode-desc">Share one window</div></div>';
+  h+='</div>';
+  h+='<div class="control-label" style="margin-bottom:6px">Project To</div>';
+  h+='<div class="ss-target-list">';
+  Object.values(state.rooms).forEach(function(r){if(r.id===selectedRoom)return;var isTarget=room.screen_share_target===r.id;
+    h+='<div class="ss-target-item '+(isTarget?"active":"")+'" onclick="setScreenTarget(\''+r.id+'\')"><span class="ss-target-icon">&#x1F4FA;</span><span class="ss-target-name">'+r.name+'</span><span class="ss-target-status '+(isTarget?"ss-status-active":"ss-status-idle")+'">'+(isTarget?"ACTIVE":"Select")+'</span></div>';
+  });
+  if(room.display_device){var isTarget=room.screen_share_target===room.display_device.ip;
+    h+='<div class="ss-target-item '+(isTarget?"active":"")+'" onclick="setScreenTarget(\''+room.display_device.ip+'\')"><span class="ss-target-icon">&#x1F5A5;</span><span class="ss-target-name">'+(room.display_device.name||room.display_device.ip)+'</span><span class="ss-target-status '+(isTarget?"ss-status-active":"ss-status-idle")+'">'+(isTarget?"ACTIVE":"Select")+'</span></div>';
+  }
+  h+='</div>';
+  h+='<div class="ss-launch-row">';
+  h+='<button class="ss-launch-btn ss-launch-start" onclick="startScreenShare()">&#x25B6; Start Projection</button>';
+  h+='<button class="ss-launch-btn ss-launch-stop" onclick="stopScreenShare()">&#x23F9; Stop</button>';
+  h+='</div>';
+  if(room.screen_share_active){h+='<div style="margin-top:8px;padding:8px;background:rgba(5,150,105,.1);border-radius:6px;font-size:9px;color:var(--green);font-weight:600">Sharing '+room.screen_share_mode+' to '+room.screen_share_target+'</div>';}
+  h+='</div>';
+  document.getElementById("screenContent").innerHTML=h;
+}
+function setScreenMode(mode){sendWS({type:"update_room",room_id:selectedRoom,update:{screen_share_mode:mode}});updateScreenPanel();}
+function setScreenTarget(target){sendWS({type:"update_room",room_id:selectedRoom,update:{screen_share_target:target}});updateScreenPanel();}
+function startScreenShare(){var room=state.rooms[selectedRoom];if(!room)return;if(!room.screen_share_target){alert("Select a target first");return;}fetch("/api/rooms/"+selectedRoom+"/screen-share/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:room.screen_share_mode,target:room.screen_share_target})});}
+function stopScreenShare(){fetch("/api/rooms/"+selectedRoom+"/screen-share/stop",{method:"POST"});}
+
+// ═══════════════════════════════════════════
+// IT / AV SUPPORT PANEL
+// ═══════════════════════════════════════════
+var itavSelectedType="rdp";
+var CONN_TYPES=[{id:"rdp",name:"RDP",icon:"&#x1F5A5;",port:3389,desc:"Windows Remote Desktop"},{id:"vnc",name:"VNC",icon:"&#x1F5A5;",port:5900,desc:"Virtual Network Computing"},{id:"adb",name:"ADB",icon:"&#x1F4F1;",port:5555,desc:"Android Debug Bridge"},{id:"ssh",name:"SSH",icon:"&#x1F427;",port:22,desc:"Secure Shell (Linux/Mac)"},{id:"airplay",name:"AirPlay",icon:"&#x1F34E;",port:7000,desc:"Apple AirPlay"},{id:"chromecast",name:"Chromecast",icon:"&#x1F4FA;",port:8008,desc:"Google Chromecast"}];
+
+function renderItavPanel(){
+  var h='<div class="itav-box">';
+  h+='<div style="font-size:10px;font-weight:700;color:var(--text);margin-bottom:8px">Remote Connection Manager</div>';
+  // Connection type selector
+  h+='<div class="itav-conn-types">';
+  CONN_TYPES.forEach(function(t){h+='<div class="itav-conn-btn '+(itavSelectedType===t.id?"active":"")+'" onclick="selectConnType(\''+t.id+'\')">'+t.icon+' '+t.name+'</div>';});
+  h+='</div>';
+  // Description of selected type
+  var selType=CONN_TYPES.find(function(t){return t.id===itavSelectedType;});
+  if(selType)h+='<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">'+selType.desc+' (Port '+selType.port+')</div>';
+  // Device list from scan results
+  h+='<div class="control-label" style="margin-bottom:6px">Discovered Devices</div>';
+  h+='<div class="itav-device-list">';
+  if(!scannedDevices.length){h+='<div class="device-empty">Run Network Scan first</div>';}
+  else{
+    // Filter devices relevant to selected connection type
+    var filtered=scannedDevices.filter(function(d){
+      if(itavSelectedType==="rdp")return d.open_ports&&d.open_ports.indexOf(3389)>=0;
+      if(itavSelectedType==="vnc")return d.open_ports&&d.open_ports.indexOf(5900)>=0;
+      if(itavSelectedType==="adb")return d.open_ports&&d.open_ports.indexOf(5555)>=0;
+      if(itavSelectedType==="ssh")return d.open_ports&&d.open_ports.indexOf(22)>=0;
+      if(itavSelectedType==="airplay")return d.can_receive_cast&&d.cast_type==="AirPlay";
+      if(itavSelectedType==="chromecast")return d.can_receive_cast&&d.cast_type==="Chromecast";
+      return true;
+    });
+    if(!filtered.length){h+='<div class="device-empty">No matching devices (try different type)</div>';}
+    filtered.forEach(function(d){
+      var icon="&#x1F5A5;";if(itavSelectedType==="adb")icon="&#x1F4F1;";if(itavSelectedType==="ssh")icon="&#x1F427;";if(itavSelectedType==="airplay")icon="&#x1F34E;";if(itavSelectedType==="chromecast")icon="&#x1F4FA;";
+      h+='<div class="itav-device-item"><span class="itav-device-icon">'+icon+'</span><div class="itav-device-info"><div class="itav-device-name">'+(d.hostname||d.device_type||"Unknown")+'</div><div class="itav-device-addr">'+d.ip+':'+(selType?selType.port:'')+'</div></div><button class="itav-connect-btn" onclick="doRemoteConnect(\''+itavSelectedType+'\',\''+d.ip+'\','+(selType?selType.port:0)+',\''+(d.device_type||"Unknown")+'\')">Connect</button></div>';
+    });
+  }
+  h+='</div>';
+  h+='</div>'; // end itav-box
+  
+  // Active connections
+  var conns=Object.values(state.remote_connections||{});
+  if(conns.length){
+    h+='<div class="itav-box"><div style="font-size:10px;font-weight:700;color:var(--text);margin-bottom:8px">Active Connections</div>';
+    h+='<div class="itav-active-conns">';
+    conns.forEach(function(c){
+      h+='<div class="itav-conn-item"><span class="itav-conn-icon">'+((CONN_TYPES.find(function(t){return t.id===c.type;})||{}).icon||"&#x1F5A5;")+'</span><div class="itav-conn-info"><div class="itav-conn-name">'+c.type.toUpperCase()+' - '+c.ip+'</div><div class="itav-conn-detail">'+c.device_type+' | '+c.status+'</div></div><button class="itav-disconnect-btn" onclick="doRemoteDisconnect(\''+c.id+'\')">Disconnect</button></div>';
+    });
+    h+='</div></div>';
+  }
+  document.getElementById("itavContent").innerHTML=h;
+}
+function selectConnType(type){itavSelectedType=type;renderItavPanel();}
+function doRemoteConnect(type,ip,port,deviceType){
+  var connId="conn_"+type+"_"+ip.replace(/\./g,"_");
+  fetch("/api/remote/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({conn_id:connId,type:type,ip:ip,port:port,device_type:deviceType})}).then(function(){renderItavPanel();});
+}
+function doRemoteDisconnect(connId){
+  fetch("/api/remote/disconnect/"+connId,{method:"POST"}).then(function(){renderItavPanel();});
+}
+
+// ═══════════════════════════════════════════
+// EXISTING: WiFi, Scanner, Cast, USB (kept from v2)
+// ═══════════════════════════════════════════
+async function refreshWifi(){
+  try{
+    var r=await fetch("/api/wifi/status");var d=await r.json();var cur=d.current;
+    var pill=document.getElementById("wifiPill");var txt=document.getElementById("wifiText");
+    if(cur.connected){pill.classList.add("connected");txt.textContent=cur.ssid||"Connected";document.getElementById("wifiStatusText").textContent="Connected";document.getElementById("wifiSsid").textContent=cur.ssid||"";document.getElementById("wifiSignal").textContent=cur.signal||"";["SsidRow","SignalRow"].forEach(function(row){var el=document.getElementById("wifi"+row);if(el)el.style.display="flex";});}
+    else{pill.classList.remove("connected");txt.textContent="Not Connected";document.getElementById("wifiStatusText").textContent="Not Connected";}
+  }catch(e){}
+  await loadNetworkInfo();await loadArpTable();
+}
+async function loadNetworkInfo(){
+  try{
+    var r=await fetch("/api/network-info");var d=await r.json();
+    var connHtml='<div class="control-label" style="margin-bottom:8px">Your Connection</div>';
+    if(d.adapters&&d.adapters.length>0){d.adapters.forEach(function(adp){if(adp.ip&&adp.ip.length>0){connHtml+='<div class="wifi-info-card" style="margin-bottom:6px">';connHtml+='<div style="font-size:10px;font-weight:700;color:var(--text);margin-bottom:4px">'+adp.name+'</div>';if(adp.ip)connHtml+='<div class="wifi-info-row"><span class="wifi-info-label">IP</span><span class="wifi-info-value">'+adp.ip.join(", ")+'</span></div>';if(adp.subnet)connHtml+='<div class="wifi-info-row"><span class="wifi-info-label">Subnet</span><span class="wifi-info-value">'+adp.subnet+'</span></div>';if(adp.gateway)connHtml+='<div class="wifi-info-row"><span class="wifi-info-label">Gateway</span><span class="wifi-info-value">'+adp.gateway+'</span></div>';if(adp.mac)connHtml+='<div class="wifi-info-row"><span class="wifi-info-label">MAC</span><span class="wifi-info-value">'+adp.mac+'</span></div>';if(adp.dns&&adp.dns.length>0)connHtml+='<div class="wifi-info-row"><span class="wifi-info-label">DNS</span><span class="wifi-info-value">'+adp.dns.join(", ")+'</span></div>';connHtml+='</div>';}});
+    }else{connHtml+='<div class="device-empty">No adapter info</div>';}
+    document.getElementById("netConnectionInfo").innerHTML=connHtml;
+  }catch(e){}
+}
+async function loadArpTable(){
+  try{
+    var r=await fetch("/api/arp-table");var d=await r.json();var devices=d.devices||[];
+    // ARP table is shown in the scan panel as a secondary view
+  }catch(e){}
+}
+async function startScan(){
+  var b=document.getElementById("startScanBtn");b.textContent="Scanning...";b.disabled=true;
+  document.getElementById("scannerProgress").style.display="block";
+  try{await fetch("/api/scan",{method:"POST"});if(scanPollInterval)clearInterval(scanPollInterval);scanPollInterval=setInterval(pollScanStatus,800);}
+  catch(e){b.textContent="Scan Again";b.disabled=false;}
+}
+async function pollScanStatus(){
+  try{
+    var r=await fetch("/api/scan/status");var d=await r.json();
+    var pf=document.getElementById("scannerProgressFill");var pt=document.getElementById("scannerProgressText");
+    if(pf)pf.style.width=(d.progress_pct||0)+"%";if(pt)pt.textContent=d.progress_msg||"Scanning...";
+    scannedDevices=d.devices||[];renderDeviceList();updateStats();renderItavPanel();
+    if(!d.in_progress&&d.progress_pct>=100){
+      if(scanPollInterval)clearInterval(scanPollInterval);
+      document.getElementById("startScanBtn").textContent="Scan Again";document.getElementById("startScanBtn").disabled=false;
+      document.getElementById("scannerProgress").style.display="none";
+      document.getElementById("deviceFilters").style.display="flex";
+    }
+  }catch(e){}
+}
+function filterDevices(cat,el){currentFilter=cat;document.querySelectorAll(".filter-chip").forEach(function(c){c.classList.remove("active");});if(el)el.classList.add("active");renderDeviceList();}
+function renderDeviceList(){
+  var c=document.getElementById("deviceList");if(!c)return;var devs=scannedDevices;
+  if(currentFilter!=="all")devs=devs.filter(function(d){return d.category===currentFilter;});
+  if(!devs.length){c.innerHTML='<div class="device-empty">No devices</div>';return;}
+  var h="";devs.forEach(function(dev){
+    var badges="";if(dev.is_display)badges+='<span class="device-badge badge-display">DISPLAY</span>';if(dev.can_receive_cast)badges+='<span class="device-badge badge-cast">CAST</span>';
+    h+='<div class="device-card"><div class="device-card-icon">'+(dev.category?dev.category.charAt(0).toUpperCase():"?")+'</div><div class="device-card-info"><div class="device-card-ip">'+dev.ip+'</div><div class="device-card-detail" style="font-family:monospace">'+(dev.mac||"")+'</div><div class="device-card-type">'+dev.device_type+'</div>';if(badges)h+='<div class="device-card-badges">'+badges+'</div>';h+='</div><div class="device-card-actions"><button class="device-action-btn" onclick="openAssignModalScanned('+JSON.stringify(dev).replace(/"/g,"&quot;")+',event)">Assign</button></div></div>';
+  });
+  c.innerHTML=h;
+}
+function closeAssignModal(){document.getElementById("assignModal").classList.remove("open");assignDevice=null;assignRole=null;assignRoom=null;}
+function openAssignModalScanned(dev,evt){if(evt)evt.stopPropagation();openAssignModal(dev);}
+function openAssignModal(dev){
+  assignDevice=dev;assignRole=null;assignRoom=null;
+  document.getElementById("assignModalTitle").textContent="Assign "+(dev.device_type||"Device");
+  document.getElementById("assignModalSubtitle").textContent=dev.ip;
+  document.querySelectorAll(".role-option").forEach(function(r){r.classList.remove("selected");});
+  var auto="source";if(dev.is_display)auto="display";else if(dev.is_audio_output)auto="speaker";
+  selectRole(auto,document.querySelector('[data-role="'+auto+'"]'));
+  var gh="";Object.values(state.rooms).forEach(function(r){gh+='<div class="room-select-option" data-rid="'+r.id+'"><div class="room-select-name">'+r.name+'</div></div>';});
+  document.getElementById("assignRoomGrid").innerHTML=gh;
+  document.getElementById("assignRoomGrid").querySelectorAll(".room-select-option").forEach(function(el){el.addEventListener("click",function(){assignRoom=el.getAttribute("data-rid");document.querySelectorAll(".room-select-option").forEach(function(r){r.classList.remove("selected");});el.classList.add("selected");});});
+  document.getElementById("assignModal").classList.add("open");
+}
+function selectRole(role,el){assignRole=role;document.querySelectorAll(".role-option").forEach(function(r){r.classList.remove("selected");});if(el)el.classList.add("selected");}
+function confirmAssign(){
+  if(!assignDevice||!assignRole||!assignRoom){alert("Select role and room");return;}
+  var di={ip:assignDevice.ip,name:assignDevice.hostname||assignDevice.device_type,type:assignDevice.device_type,mac:assignDevice.mac||""};
+  fetch("/api/rooms/"+assignRoom+"/assign",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_type:assignRole,device:di})}).then(function(){closeAssignModal();});
+}
+function renderCastPanel(){
+  var srcs=Object.values(state.sources);var el=document.getElementById("castSourceGrid");if(!el)return;
+  el.innerHTML=srcs.map(function(s){return '<div class="source-option '+(castSource===s.id?"active":"")+'" data-castsrc="'+s.id+'"><div class="source-icon">'+s.icon+'</div><div class="source-name">'+s.name+'</div></div>';}).join("");
+  el.querySelectorAll(".source-option").forEach(function(el){el.addEventListener("click",function(){castSource=el.getAttribute("data-castsrc");renderCastPanel();});});
+  var rooms=Object.values(state.rooms).filter(function(r){return r.display_device;});var ct=document.getElementById("castTargetList");
+  if(!rooms.length){ct.innerHTML='<div class="device-empty">No rooms with displays</div>';return;}
+  ct.innerHTML=rooms.map(function(r){return '<div class="cast-target-item" data-castroom="'+r.id+'"><div class="cast-target-info"><div class="cast-target-name">'+r.name+'</div></div><div class="cast-target-status">CAST</div></div>';}).join("");
+  ct.querySelectorAll(".cast-target-item").forEach(function(el){el.addEventListener("click",function(){doCast(el.getAttribute("data-castroom"));});});
+}
+async function doCast(roomId){var room=state.rooms[roomId];if(!room)return;if(!room.display_device){alert("No display");return;}try{await fetch("/api/cast/"+roomId,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:castSource,source_id:castSource})});}catch(e){alert("Cast failed: "+e.message);}}
+async function scanWifiNetworks(){var c=document.getElementById("wifiNetworkList");c.innerHTML='<div class="device-empty">Scanning...</div>';try{var r=await fetch("/api/wifi/scan");var d=await r.json();var nets=d.networks||[];if(!nets.length){c.innerHTML='<div class="device-empty">No networks</div>';return;}c.innerHTML=nets.map(function(n){return '<div class="wifi-network-item"><div class="wifi-network-name">'+n.ssid+'</div><div class="wifi-network-signal">'+(n.signal||"-")+'</div></div>';}).join("");}catch(e){c.innerHTML='<div class="device-empty">Error</div>';}}
+async function scanUsb(){var c=document.getElementById("usbDeviceList");c.innerHTML='<div class="device-empty">Scanning...</div>';try{var r=await fetch("/api/usb/scan");var d=await r.json();var devs=d.devices||[];if(!devs.length){c.innerHTML='<div class="device-empty">No USB devices</div>';return;}c.innerHTML=devs.map(function(dv){return '<div class="device-card"><div class="device-card-info"><div class="device-card-ip">'+dv.name+'</div></div></div>';}).join("");}catch(e){c.innerHTML='<div class="device-empty">Error</div>';}}
+function renderFilterChips(){var c=document.getElementById("deviceFilters");if(!c)return;var f=["all","display","speaker","source","computer","phone","iot"];c.innerHTML=f.map(function(x){return '<div class="filter-chip '+(x==="all"?"active":"")+'" data-filter="'+x+'">'+x.charAt(0).toUpperCase()+x.slice(1)+'</div>';}).join("");c.querySelectorAll(".filter-chip").forEach(function(el){el.addEventListener("click",function(){filterDevices(el.getAttribute("data-filter"),el);});});}
+
+// ─── Init ───
+
+// ═══════════════════════════════════════════
+// v3: System Info (IPs, Remote ID)
+// ═══════════════════════════════════════════
+var systemInfo = { ips: [], remoteId: '---', hostname: '' };
+
+async function loadSystemInfo() {
+  try {
+    var r = await fetch('/api/system/info');
+    var d = await r.json();
+    systemInfo = d;
+    
+    // Update topbar IP display
+    var ipEl = document.getElementById('ipText');
+    if (ipEl && d.all_ips && d.all_ips.length > 0) {
+      ipEl.textContent = d.all_ips.join(' | ');
+      ipEl.style.color = 'var(--cyan)';
+      ipEl.title = 'Hostname: ' + d.hostname + '\nClick to copy';
+      ipEl.style.cursor = 'pointer';
+      ipEl.onclick = function() {
+        navigator.clipboard.writeText(d.all_ips[0]);
+        var orig = ipEl.textContent;
+        ipEl.textContent = 'Copied!';
+        setTimeout(function() { ipEl.textContent = orig; }, 1000);
+      };
+    }
+    
+    // Update remote ID
+    var ridEl = document.getElementById('remoteIdText');
+    if (ridEl) {
+      ridEl.textContent = d.remote_id;
+      ridEl.title = 'Remote ID: ' + d.remote_id + '\nUse this for P2P handshaking';
+    }
+    
+    // Store in URL as P2P node identifier (browser URL as P2P node)
+    // This allows other peers to discover this host via the URL
+    var url = new URL(window.location);
+    url.searchParams.set('host', d.remote_id);
+    url.searchParams.set('ip', d.all_ips ? d.all_ips[0] : '');
+    window.history.replaceState({}, '', url);
+    
+  } catch (e) {
+    console.log('System info load failed:', e);
+  }
+}
+
+// ═══════════════════════════════════════════
+// v3: Deep USB Detection Panel
+// ═══════════════════════════════════════════
+var usbPanelData = null;
+
+function toggleUsbPanel() {
+  var panel = document.getElementById('usbPanel');
+  if (!panel) return;
+  if (panel.classList.contains('open')) {
+    panel.classList.remove('open');
+  } else {
+    panel.classList.add('open');
+    loadDeepUsbData();
+  }
+}
+
+async function loadDeepUsbData() {
+  try {
+    var r = await fetch('/api/usb/deep-scan');
+    var d = await r.json();
+    usbPanelData = d;
+    
+    // Update USB count in topbar
+    var count = 0;
+    if (d.usb_storage) count += d.usb_storage.length;
+    if (d.printers) count += d.printers.length;
+    if (d.phones) count += d.phones.length;
+    if (d.network_adapters) count += d.network_adapters.length;
+    var usbCountEl = document.getElementById('usbCount');
+    if (usbCountEl) usbCountEl.textContent = count;
+    
+    // Render USB Storage
+    var storageEl = document.getElementById('usbStorageList');
+    if (storageEl) {
+      if (!d.usb_storage || d.usb_storage.length === 0) {
+        storageEl.innerHTML = '<div class="device-empty">No USB drives detected</div>';
+      } else {
+        var h = '';
+        d.usb_storage.forEach(function(s) {
+          h += '<div class="device-card"><div class="device-card-info">';
+          h += '<div class="device-card-ip">' + (s.label || s.name) + '</div>';
+          h += '<div class="device-card-detail">Total: ' + s.total_gb + 'GB | Used: ' + s.used_gb + 'GB (' + s.used_pct + '%) | Free: ' + s.free_gb + 'GB</div>';
+          h += '<div class="device-card-type">FS: ' + s.filesystem + ' | Health: ' + s.health + '</div>';
+          // Progress bar
+          h += '<div class="mini-vol-bar" style="width:100%;margin-top:4px"><div class="mini-vol-fill" style="width:' + s.used_pct + '%;background:' + (s.used_pct > 90 ? 'var(--red)' : 'var(--cyan)') + '"></div></div>';
+          h += '</div></div>';
+        });
+        storageEl.innerHTML = h;
+      }
+    }
+    
+    // Render Printers
+    var printerEl = document.getElementById('usbPrinterList');
+    if (printerEl) {
+      if (!d.printers || d.printers.length === 0) {
+        printerEl.innerHTML = '<div class="device-empty">No USB printers detected</div>';
+      } else {
+        var h = '';
+        d.printers.forEach(function(p) {
+          h += '<div class="device-card"><div class="device-card-info">';
+          h += '<div class="device-card-ip">🖨️ ' + p.name + '</div>';
+          h += '<div class="device-card-detail">Manufacturer: ' + (p.manufacturer || 'Unknown') + ' | Driver: ' + p.driver + '</div>';
+          h += '<div class="device-card-type">Port: ' + p.port + ' | Shared: ' + p.shared + '</div>';
+          h += '</div></div>';
+        });
+        printerEl.innerHTML = h;
+      }
+    }
+    
+    // Render Phones / Tethering
+    var phoneEl = document.getElementById('usbPhoneList');
+    if (phoneEl) {
+      var phones = d.phones || [];
+      var adapters = (d.network_adapters || []).filter(function(a) { return a.is_tethering; });
+      if (phones.length === 0 && adapters.length === 0) {
+        phoneEl.innerHTML = '<div class="device-empty">No phone/tethering detected</div>';
+      } else {
+        var h = '';
+        adapters.forEach(function(a) {
+          h += '<div class="device-card"><div class="device-card-info">';
+          h += '<div class="device-card-ip">📱 TETHERING: ' + a.name + '</div>';
+          h += '<div class="device-card-detail">' + a.description + '</div>';
+          h += '<div class="device-card-type">Speed: ' + a.speed + ' | MAC: ' + a.mac + ' | Status: ' + a.status + '</div>';
+          h += '</div></div>';
+        });
+        phones.forEach(function(p) {
+          if (!adapters.find(function(a) { return a.mac === p.mac; })) {
+            h += '<div class="device-card"><div class="device-card-info">';
+            h += '<div class="device-card-ip">' + p.name + '</div>';
+            h += '<div class="device-card-detail">Class: ' + p.class + ' | Manufacturer: ' + (p.manufacturer || 'Unknown') + '</div>';
+            h += '<div class="device-card-type">Status: ' + p.status + '</div>';
+            h += '</div></div>';
+          }
+        });
+        phoneEl.innerHTML = h;
+      }
+    }
+    
+    // Render USB Network Adapters / Dongles
+    var netEl = document.getElementById('usbNetAdapterList');
+    if (netEl) {
+      var nonTether = (d.network_adapters || []).filter(function(a) { return !a.is_tethering; });
+      if (nonTether.length === 0) {
+        netEl.innerHTML = '<div class="device-empty">No USB dongles/adapters detected</div>';
+      } else {
+        var h = '';
+        nonTether.forEach(function(a) {
+          h += '<div class="device-card"><div class="device-card-info">';
+          h += '<div class="device-card-ip">' + a.name + '</div>';
+          h += '<div class="device-card-detail">' + a.description + '</div>';
+          h += '<div class="device-card-type">Speed: ' + a.speed + ' | Status: ' + a.status + '</div>';
+          h += '</div></div>';
+        });
+        netEl.innerHTML = h;
+      }
+    }
+    
+    // Render Network Speed / Bandwidth
+    var speedEl = document.getElementById('netSpeedList');
+    if (speedEl) {
+      var speeds = d.network_speed || {};
+      var keys = Object.keys(speeds);
+      if (keys.length === 0) {
+        speedEl.innerHTML = '<div class="device-empty">No traffic data</div>';
+      } else {
+        var h = '';
+        keys.forEach(function(k) {
+          h += '<div class="wifi-info-row"><span class="wifi-info-label">' + k + '</span><span class="wifi-info-value">Sent: ' + speeds[k].sent_mb + 'MB | Recv: ' + speeds[k].received_mb + 'MB</span></div>';
+        });
+        speedEl.innerHTML = h;
+      }
+    }
+    
+    // Render Internet Speed
+    var inetEl = document.getElementById('internetSpeedDisplay');
+    if (inetEl) {
+      if (d.internet_speed_mbps === null || d.internet_speed_mbps === undefined) {
+        inetEl.innerHTML = '<div class="device-empty">Speed test unavailable (no internet)</div>';
+      } else {
+        inetEl.innerHTML = '<div class="settings-row"><span class="settings-row-label">Download Speed</span><span class="settings-row-value" style="color:var(--cyan);font-size:16px">' + d.internet_speed_mbps + ' Mbps</span></div>' +
+          '<div class="settings-row"><span class="settings-row-label">Test Duration</span><span class="settings-row-value">' + d.internet_test_ms + ' ms</span></div>';
+      }
+    }
+    
+  } catch (e) {
+    console.log('USB deep scan failed:', e);
+  }
+}
+
+// ═══════════════════════════════════════════
+// v3: P2P / Remote Desktop Handshaking
+// ═══════════════════════════════════════════
+// Uses the browser URL as a P2P node identifier
+// URL format: http://ip:8000/?host=<remote_id>
+
+async function initP2PHandshake() {
+  // Check if URL contains a host parameter (another peer is trying to connect)
+  var urlParams = new URLSearchParams(window.location.search);
+  var targetHost = urlParams.get('host');
+  
+  if (targetHost && targetHost !== systemInfo.remoteId) {
+    console.log('P2P: Target host detected in URL:', targetHost);
+    // Show connection prompt
+    if (confirm('A remote desktop connection request detected from Host ID: ' + targetHost + '\n\nOpen remote viewer?')) {
+      openRemoteViewer(targetHost);
+    }
+  }
+  
+  // Register this machine as a P2P host
+  try {
+    var r = await fetch('/api/p2p/register-host', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ host_id: systemInfo.remoteId })
+    });
+    var d = await r.json();
+    console.log('P2P: Registered as host:', d.host_id);
+  } catch (e) {
+    console.log('P2P: Registration failed:', e);
+  }
+}
+
+function openRemoteViewer(hostId) {
+  // Open the viewer in a new tab/window
+  // The viewer will connect to the signaling server and establish P2P
+  var signalingUrl = 'ws://' + window.location.hostname + ':8443';
+  var viewerUrl = '/viewer?host=' + encodeURIComponent(hostId) + '&signaling=' + encodeURIComponent(signalingUrl);
+  window.open(viewerUrl, '_blank', 'width=1200,height=800');
+}
+
+
+// ═══════════════════════════════════════════
+// v3: Audio/Display Output Router
+// ═══════════════════════════════════════════
+var audioDevices = { outputs: [], inputs: [], bluetooth: [] };
+var displayDevices = { monitors: [], gpus: [] };
+var selectedOutputs = new Set();
+var audioStreamWs = null;
+var mediaStreamAudio = null; // AudioContext for multi-output
+
+async function loadAudioDevices() {
+  try {
+    var d = (await (await fetch('/api/audio/devices')).json());
+    audioDevices = d;
+    renderAudioOutputs();
+    renderAudioInputs();
+  } catch (e) { console.log('Audio device scan failed:', e); }
+}
+
+async function loadDisplayDevices() {
+  try {
+    var d = (await (await fetch('/api/display/devices')).json());
+    displayDevices = d;
+    renderDisplayOutputs();
+  } catch (e) { console.log('Display scan failed:', e); }
+}
+
+function renderAudioOutputs() {
+  var el = document.getElementById('audioOutputList');
+  if (!el) return;
+  if (!audioDevices.outputs || audioDevices.outputs.length === 0) {
+    el.innerHTML = '<div class="device-empty">No audio outputs detected</div>';
+    return;
+  }
+  var h = '';
+  audioDevices.outputs.forEach(function(dev, i) {
+    var isSelected = selectedOutputs.has(dev.name);
+    var isBT = audioDevices.bluetooth && audioDevices.bluetooth.find(function(b) { return b.name === dev.name; });
+    var icon = isBT ? '&#x1F4F1;' : (dev.name.match(/iRig/i) ? '&#x1F399;' : '&#x1F50A;');
+    h += '<div class="device-card" style="border-color:' + (isSelected ? 'var(--green)' : 'var(--border')) + '">';
+    h += '<div class="device-card-icon" style="background:' + (isSelected ? 'rgba(5,150,105,.2)' : 'var(--surface-3)') + '">' + icon + '</div>';
+    h += '<div class="device-card-info">';
+    h += '<div class="device-card-ip">' + dev.name + '</div>';
+    h += '<div class="device-card-detail">' + (dev.manufacturer || '') + (isBT ? ' | Bluetooth' : '') + '</div>';
+    h += '</div>';
+    h += '<button class="device-action-btn" style="background:' + (isSelected ? 'var(--green)' : 'var(--surface-3)') + ';color:' + (isSelected ? '#fff' : 'var(--text-dim')) + '" onclick="toggleOutput('' + dev.name.replace(/'/g, "\'") + '')">' + (isSelected ? 'ON' : 'OFF') + '</button>';
+    h += '</div>';
+  });
+  el.innerHTML = h;
+  updateMultiOutputStatus();
+}
+
+function renderAudioInputs() {
+  var el = document.getElementById('audioInputList');
+  if (!el) return;
+  if (!audioDevices.inputs || audioDevices.inputs.length === 0) {
+    el.innerHTML = '<div class="device-empty">No audio inputs detected</div>';
+    return;
+  }
+  var h = '';
+  audioDevices.inputs.forEach(function(dev) {
+    var icon = dev.name.match(/iRig/i) ? '&#x1F399;' : (dev.name.match(/DroidCam/i) ? '&#x1F4F1;' : '&#x1F3A4;');
+    h += '<div class="device-card">';
+    h += '<div class="device-card-icon">' + icon + '</div>';
+    h += '<div class="device-card-info">';
+    h += '<div class="device-card-ip">' + dev.name + '</div>';
+    h += '<div class="device-card-detail">' + (dev.manufacturer || 'Input Device') + '</div>';
+    h += '</div>';
+    h += '<button class="device-action-btn" onclick="selectInput('' + dev.name.replace(/'/g, "\'") + '')">Select</button>';
+    h += '</div>';
+  });
+  el.innerHTML = h;
+}
+
+function renderDisplayOutputs() {
+  var el = document.getElementById('displayOutputList');
+  if (!el) return;
+  var h = '';
+  if (displayDevices.monitors) {
+    displayDevices.monitors.forEach(function(m) {
+      h += '<div class="device-card">';
+      h += '<div class="device-card-icon">&#x1F5A5;</div>';
+      h += '<div class="device-card-info">';
+      h += '<div class="device-card-ip">' + m.name + '</div>';
+      h += '<div class="device-card-detail">Resolution: ' + m.resolution + '</div>';
+      h += '</div></div>';
+    });
+  }
+  if (displayDevices.gpus) {
+    displayDevices.gpus.forEach(function(g) {
+      h += '<div class="device-card">';
+      h += '<div class="device-card-icon">&#x1F5A5;</div>';
+      h += '<div class="device-card-info">';
+      h += '<div class="device-card-ip">' + g.name + '</div>';
+      h += '<div class="device-card-detail">VRAM: ' + (g.vram ? Math.round(parseInt(g.vram)/1024/1024) + 'MB' : 'N/A') + ' | ' + g.resolution + '</div>';
+      h += '</div></div>';
+    });
+  }
+  if (!h) h = '<div class="device-empty">No displays detected</div>';
+  el.innerHTML = h;
+}
+
+function toggleOutput(name) {
+  if (selectedOutputs.has(name)) {
+    selectedOutputs.delete(name);
+  } else {
+    selectedOutputs.add(name);
+  }
+  renderAudioOutputs();
+}
+
+function selectInput(name) {
+  // Set the audio input source for recording/streaming
+  if (mediaStreamAudio) {
+    // If we have an active audio stream, switch input
+    navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: name } } }).then(function(stream) {
+      mediaStreamAudio = stream;
+      document.getElementById('multiOutputStatus').textContent = 'Input: ' + name;
+    }).catch(function(e) { alert('Cannot access: ' + name); });
+  } else {
+    document.getElementById('multiOutputStatus').textContent = 'Input selected: ' + name;
+  }
+}
+
+function updateMultiOutputStatus() {
+  var statusEl = document.getElementById('multiOutputStatus');
+  var listEl = document.getElementById('activeOutputsList');
+  if (!statusEl || !listEl) return;
+  
+  var count = selectedOutputs.size;
+  if (count === 0) {
+    statusEl.textContent = 'No outputs selected. Choose outputs above.';
+    listEl.innerHTML = '';
+    return;
+  }
+  
+  statusEl.textContent = count + ' output(s) active — audio plays on PC + streams to browser via WiFi';
+  var h = '';
+  selectedOutputs.forEach(function(name) {
+    h += '<span style="padding:2px 8px;border-radius:3px;background:rgba(5,150,105,.2);color:var(--green);font-size:8px;font-weight:700">' + name + '</span>';
+  });
+  // Add browser stream indicator
+  h += '<span style="padding:2px 8px;border-radius:3px;background:rgba(37,99,235,.2);color:var(--blue);font-size:8px;font-weight:700">&#x1F310; Browser Stream</span>';
+  listEl.innerHTML = h;
+}
+
+function refreshAudioDevices() {
+  loadAudioDevices();
+  loadDisplayDevices();
+}
+
+// ═══════════════════════════════════════════
+// Multi-Output Audio Streaming
+// Plays audio on the local PC AND streams to connected browsers via WebSocket
+// ═══════════════════════════════════════════
+function streamToBrowser() {
+  if (!currentPlayer) {
+    alert('Play a media file first, then use Stream to Browser');
+    return;
+  }
+  
+  // Connect to the audio streaming WebSocket
+  var wsUrl = 'ws://' + window.location.hostname + ':8000/ws-audio-stream';
+  
+  if (audioStreamWs && audioStreamWs.readyState === WebSocket.OPEN) {
+    audioStreamWs.close();
+    audioStreamWs = null;
+    document.getElementById('multiOutputStatus').textContent = 'Browser stream disconnected';
+    return;
+  }
+  
+  try {
+    audioStreamWs = new WebSocket(wsUrl);
+    audioStreamWs.binaryType = 'arraybuffer';
+    
+    audioStreamWs.onopen = function() {
+      document.getElementById('multiOutputStatus').textContent = '&#x2714; Streaming to browser via WiFi — audio plays on PC + browser';
+      
+      // If we have an active player, capture its audio and send to WebSocket
+      if (currentPlayer && !mediaStreamAudio) {
+        try {
+          var audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          var source = audioContext.createMediaElementSource(currentPlayer);
+          var destination = audioContext.createMediaStreamDestination();
+          source.connect(destination);
+          source.connect(audioContext.destination); // Keep local playback
+          mediaStreamAudio = destination.stream;
+        } catch (e) {
+          console.log('Audio capture not supported:', e);
+        }
+      }
+    };
+    
+    audioStreamWs.onclose = function() {
+      document.getElementById('multiOutputStatus').textContent = 'Browser stream closed';
+      audioStreamWs = null;
+    };
+    
+    audioStreamWs.onerror = function() {
+      document.getElementById('multiOutputStatus').textContent = 'Stream error — check connection';
+    };
+  } catch (e) {
+    alert('Cannot start stream: ' + e.message);
+  }
+}
+
+// Override createMediaPlayer to support multi-output
+var _origCreateMediaPlayer = createMediaPlayer;
+createMediaPlayer = function(type, src) {
+  var player = _origCreateMediaPlayer(type, src);
+  if (player && selectedOutputs.size > 0) {
+    // When outputs are selected, also set up audio routing
+    updateMultiOutputStatus();
+  }
+  return player;
+};
+
+// ═══════════════════════════════════════════
+// v3: Display Scanner & Group Manager
+// ═══════════════════════════════════════════
+var displayScanResults = { wired: [], wireless: [], all: [], stats: {} };
+var displayGroups = [];
+var selectedDisplays = new Set();
+
+// ─── Display Scan ───
+async function scanDisplays() {
+  var btn = document.getElementById('scanDisplaysBtn');
+  var prog = document.getElementById('displayScanProgress');
+  var progFill = document.getElementById('displayScanProgressFill');
+  var progText = document.getElementById('displayScanProgressText');
+  var stats = document.getElementById('displayScanStats');
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Scanning...'; }
+  if (prog) prog.style.display = 'block';
+  if (stats) stats.style.display = 'none';
+  if (progFill) progFill.style.width = '10%';
+  if (progText) progText.textContent = 'Starting SSDP/UPnP scan...';
+
+  try {
+    // Trigger the server-side scan
+    var r = await fetch('/api/displays/scan', { method: 'POST' });
+    var d = await r.json();
+
+    if (progFill) progFill.style.width = '30%';
+    if (progText) progText.textContent = 'Scanning mDNS/Bonjour...';
+
+    // Poll for results
+    var maxWait = 15000; // 15 seconds max
+    var pollInterval = 1000;
+    var elapsed = 0;
+
+    var pollTimer = setInterval(async function() {
+      elapsed += pollInterval;
+      var pct = 30 + Math.min(60, (elapsed / maxWait) * 60);
+      if (progFill) progFill.style.width = pct + '%';
+
+      if (elapsed > 3000) {
+        if (progText) progText.textContent = 'Checking EDID/wired displays...';
+      }
+
+      try {
+        var sr = await fetch('/api/displays/scan-results');
+        var sd = await sr.json();
+
+        if (sd.displays && sd.displays.length > 0) {
+          displayScanResults.all = sd.displays;
+          displayScanResults.wired = sd.displays.filter(function(d) { return d.type === 'wired'; });
+          displayScanResults.wireless = sd.displays.filter(function(d) { return d.type !== 'wired'; });
+        }
+
+        if (elapsed >= maxWait || (sd.displays && sd.count > 0 && elapsed > 5000)) {
+          clearInterval(pollTimer);
+          finishDisplayScan();
+        }
+      } catch(e) {}
+
+      if (elapsed >= maxWait) {
+        clearInterval(pollTimer);
+        finishDisplayScan();
+      }
+    }, pollInterval);
+
+  } catch(e) {
+    if (progText) progText.textContent = 'Scan failed: ' + e.message;
+    if (btn) { btn.disabled = false; btn.textContent = '\uD83D\uDD0D Scan for Displays'; }
+  }
+
+  function finishDisplayScan() {
+    if (progFill) progFill.style.width = '100%';
+    if (progText) progText.textContent = 'Scan complete!';
+    if (btn) { btn.disabled = false; btn.textContent = '\uD83D\uDD0D Scan Again'; }
+    if (stats) {
+      stats.style.display = 'block';
+      document.getElementById('dispStatWired').textContent = displayScanResults.wired.length;
+      document.getElementById('dispStatWireless').textContent = displayScanResults.wireless.length;
+      var cc = displayScanResults.all.filter(function(d) { return d.cast_type === 'chromecast'; }).length;
+      var ap = displayScanResults.all.filter(function(d) { return d.cast_type === 'airplay'; }).length;
+      var dlna = displayScanResults.all.filter(function(d) { return d.cast_type === 'dlna'; }).length;
+      document.getElementById('dispStatCC').textContent = cc;
+      document.getElementById('dispStatAP').textContent = ap;
+      document.getElementById('dispStatDLNA').textContent = dlna;
+    }
+    renderWiredDisplays();
+    renderWirelessDisplays();
+    renderQuickCastTargets();
+
+    // Also load display groups
+    loadDisplayGroups();
+
+    setTimeout(function() {
+      if (prog) prog.style.display = 'none';
+    }, 2000);
+  }
+}
+
+// ─── Render Wired Displays ───
+function renderWiredDisplays() {
+  var el = document.getElementById('wiredDisplayList');
+  if (!el) return;
+  var displays = displayScanResults.wired;
+  if (!displays || displays.length === 0) {
+    el.innerHTML = '<div class="device-empty">No wired displays detected</div>';
+    return;
+  }
+  var h = '';
+  displays.forEach(function(d) {
+    var icon = '\uD83D\uDCFA'; // TV icon
+    var res = d.resolution || 'Unknown';
+    h += '<div class="device-card">';
+    h += '<div class="device-card-icon" style="background:rgba(37,99,235,.2)">' + icon + '</div>';
+    h += '<div class="device-card-info">';
+    h += '<div class="device-card-ip">' + d.name + '</div>';
+    h += '<div class="device-card-detail">' + res + ' | ' + (d.protocol || 'EDID') + '</div>';
+    h += '</div>';
+    h += '<span style="padding:2px 8px;border-radius:3px;background:rgba(5,150,105,.2);color:var(--green);font-size:8px;font-weight:700">CONNECTED</span>';
+    h += '</div>';
+  });
+  el.innerHTML = h;
+}
+
+// ─── Render Wireless Displays ───
+function renderWirelessDisplays() {
+  var el = document.getElementById('wirelessDisplayList');
+  if (!el) return;
+  var displays = displayScanResults.wireless;
+  if (!displays || displays.length === 0) {
+    el.innerHTML = '<div class="device-empty">No wireless displays found. Scan your network first.</div>';
+    return;
+  }
+  var h = '';
+  displays.forEach(function(d) {
+    var icon = d.cast_type === 'chromecast' ? '\uD83C\uDF10' :
+               d.cast_type === 'airplay' ? '\uD83C\uDF4E' :
+               d.cast_type === 'roku' ? '\uD83D\uDCFA' :
+               d.cast_type === 'plex' ? '\uD83D\uDCFA' : '\uD83D\uDCF1';
+    var proto = d.protocol || d.cast_type || 'Unknown';
+    var isSelected = selectedDisplays.has(d.id || d.ip);
+    var isConnected = d.status === 'connected';
+
+    h += '<div class="device-card" style="border-color:' + (isConnected ? 'var(--green)' : (isSelected ? 'var(--blue)' : 'var(--border')) + '">';
+    h += '<div class="device-card-icon" style="background:' + (isConnected ? 'rgba(5,150,105,.2)' : 'var(--surface-3)') + '">' + icon + '</div>';
+    h += '<div class="device-card-info">';
+    h += '<div class="device-card-ip">' + (d.name || d.ip) + '</div>';
+    h += '<div class="device-card-detail">' + proto + ' | ' + (d.ip || '') + (d.hostname ? ' | ' + d.hostname : '') + '</div>';
+    h += '</div>';
+    h += '<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">';
+    if (isConnected) {
+      h += '<span style="padding:2px 8px;border-radius:3px;background:rgba(5,150,105,.2);color:var(--green);font-size:8px;font-weight:700">CONNECTED</span>';
+      h += '<button class="device-action-btn" style="background:var(--red);color:#fff;font-size:8px;padding:3px 8px" onclick="disconnectDisplay(\'' + (d.id || d.ip) + '\')">Disconnect</button>';
+    } else {
+      h += '<button class="device-action-btn" style="font-size:8px;padding:3px 8px" onclick="connectDisplay(\'' + (d.id || d.ip) + '\')">Connect</button>';
+    }
+    h += '<label style="display:flex;align-items:center;gap:4px;font-size:8px;cursor:pointer">';
+    h += '<input type="checkbox" ' + (isSelected ? 'checked' : '') + ' onchange="toggleDisplaySelect(\'' + (d.id || d.ip) + '\')" style="width:10px;height:10px"> Group';
+    h += '</label>';
+    h += '</div></div>';
+  });
+  el.innerHTML = h;
+}
+
+// ─── Connect/Disconnect Display ───
+async function connectDisplay(displayId) {
+  try {
+    var r = await fetch('/api/displays/' + displayId + '/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    var d = await r.json();
+    if (d.status === 'connected') {
+      // Update local state
+      displayScanResults.all.forEach(function(disp) {
+        if ((disp.id === displayId || disp.ip === displayId) && displayId !== '') {
+          disp.status = 'connected';
+        }
+      });
+      displayScanResults.wireless = displayScanResults.all.filter(function(d) { return d.type !== 'wired'; });
+      renderWirelessDisplays();
+    }
+  } catch(e) {
+    alert('Connect failed: ' + e.message);
+  }
+}
+
+async function disconnectDisplay(displayId) {
+  try {
+    var r = await fetch('/api/displays/' + displayId + '/disconnect', { method: 'POST' });
+    var d = await r.json();
+    displayScanResults.all.forEach(function(disp) {
+      if ((disp.id === displayId || disp.ip === displayId) && displayId !== '') {
+        disp.status = 'disconnected';
+      }
+    });
+    displayScanResults.wireless = displayScanResults.all.filter(function(d) { return d.type !== 'wired'; });
+    renderWirelessDisplays();
+  } catch(e) {
+    alert('Disconnect failed: ' + e.message);
+  }
+}
+
+// ─── Display Selection for Grouping ───
+function toggleDisplaySelect(id) {
+  if (selectedDisplays.has(id)) {
+    selectedDisplays.delete(id);
+  } else {
+    selectedDisplays.add(id);
+  }
+  renderWirelessDisplays();
+}
+
+// ─── Display Groups ───
+async function loadDisplayGroups() {
+  try {
+    var r = await fetch('/api/displays/groups');
+    var d = await r.json();
+    displayGroups = d.groups || [];
+    renderDisplayGroups();
+  } catch(e) {}
+}
+
+function renderDisplayGroups() {
+  var el = document.getElementById('displayGroupList');
+  if (!el) return;
+  if (!displayGroups || displayGroups.length === 0) {
+    el.innerHTML = '<div class="device-empty">No groups yet. Select displays above and create a group.</div>';
+    return;
+  }
+  var h = '';
+  displayGroups.forEach(function(g) {
+    var displayCount = (g.display_ids || []).length;
+    h += '<div class="device-card" style="border-color:var(--purple)">';
+    h += '<div class="device-card-icon" style="background:rgba(139,92,246,.2)">\uD83D\uDCFA</div>';
+    h += '<div class="device-card-info">';
+    h += '<div class="device-card-ip">' + g.name + '</div>';
+    h += '<div class="device-card-detail">' + displayCount + ' display(s) | ' + (g.status || 'active') + '</div>';
+    h += '</div>';
+    h += '<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">';
+    h += '<button class="device-action-btn" style="font-size:8px;padding:3px 8px;background:var(--blue);color:#fff" onclick="castToGroup(\'' + g.id + '\')">Cast</button>';
+    h += '<button class="device-action-btn" style="font-size:8px;padding:3px 8px;background:var(--surface-3)" onclick="deleteDisplayGroup(\'' + g.id + '\')">Delete</button>';
+    h += '</div></div>';
+  });
+  el.innerHTML = h;
+}
+
+async function createDisplayGroup() {
+  if (selectedDisplays.size === 0) {
+    alert('Select at least one display from the wireless displays list above (check the Group checkbox).');
+    return;
+  }
+  var name = prompt('Group name:', 'Display Group ' + (displayGroups.length + 1));
+  if (!name) return;
+
+  var displayIds = Array.from(selectedDisplays);
+  try {
+    var r = await fetch('/api/displays/groups', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, display_ids: displayIds })
+    });
+    var d = await r.json();
+    displayGroups.push(d);
+    selectedDisplays.clear();
+    renderWirelessDisplays();
+    renderDisplayGroups();
+  } catch(e) {
+    alert('Failed to create group: ' + e.message);
+  }
+}
+
+async function deleteDisplayGroup(groupId) {
+  if (!confirm('Delete this display group?')) return;
+  try {
+    await fetch('/api/displays/groups/' + groupId, { method: 'DELETE' });
+    displayGroups = displayGroups.filter(function(g) { return g.id !== groupId; });
+    renderDisplayGroups();
+  } catch(e) {}
+}
+
+async function castToGroup(groupId) {
+  var group = displayGroups.find(function(g) { return g.id === groupId; });
+  if (!group) return;
+
+  // Use the current media source or prompt for URL
+  var url = '';
+  if (currentPlaylist && currentPlaylist.length > 0 && currentTrackIdx >= 0) {
+    var track = currentPlaylist[currentTrackIdx];
+    url = '/api/media/play?path=' + encodeURIComponent(track.path);
+  } else {
+    url = prompt('Enter URL to cast to group "' + group.name + '":', '');
+    if (!url) return;
+  }
+
+  try {
+    var r = await fetch('/api/displays/groups/' + groupId + '/cast', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: url, source_id: 'media' })
+    });
+    var d = await r.json();
+    alert('Casting to group "' + group.name + '" (' + d.display_count + ' displays)');
+  } catch(e) {
+    alert('Cast failed: ' + e.message);
+  }
+}
+
+// ─── Quick Cast Targets ───
+function renderQuickCastTargets() {
+  var el = document.getElementById('quickCastTargets');
+  if (!el) return;
+  var all = displayScanResults.all;
+  if (!all || all.length === 0) {
+    el.innerHTML = '<div class="device-empty">Scan displays first</div>';
+    return;
+  }
+  var h = '';
+  all.forEach(function(d) {
+    var icon = d.type === 'wired' ? '\uD83D\uDCFA' :
+               d.cast_type === 'chromecast' ? '\uD83C\uDF10' :
+               d.cast_type === 'airplay' ? '\uD83C\uDF4E' : '\uD83D\uDCF1';
+    h += '<div class="cast-target-item" onclick="quickCast(\'' + (d.id || d.ip) + '\',\'' + d.cast_type + '\')">';
+    h += '<div class="cast-target-info">';
+    h += icon + ' ' + (d.name || d.ip);
+    h += '<div style="font-size:8px;color:var(--text-muted)">' + (d.protocol || d.cast_type || '') + '</div>';
+    h += '</div>';
+    h += '<div class="cast-target-status">CAST</div></div>';
+  });
+  // Add groups
+  displayGroups.forEach(function(g) {
+    h += '<div class="cast-target-item" onclick="castToGroup(\'' + g.id + '\')" style="border-color:var(--purple)">';
+    h += '<div class="card-target-info">';
+    h += '\uD83D\uDCFA ' + g.name;
+    h += '<div style="font-size:8px;color:var(--text-muted)">' + (g.display_ids || []).length + ' displays</div>';
+    h += '</div>';
+    h += '<div class="cast-target-status" style="color:var(--purple)">GROUP</div></div>';
+  });
+  el.innerHTML = h;
+}
+
+async function quickCast(displayId, castType) {
+  var url = '';
+  if (currentPlaylist && currentPlaylist.length > 0 && currentTrackIdx >= 0) {
+    var track = currentPlaylist[currentTrackIdx];
+    url = '/api/media/play?path=' + encodeURIComponent(track.path);
+  } else {
+    url = prompt('Enter URL to cast:', '');
+    if (!url) return;
+  }
+
+  if (castType === 'wired') {
+    alert('Wired display casting: ' + displayId + '\nURL: ' + url);
+    return;
+  }
+
+  try {
+    await fetch('/api/displays/' + displayId + '/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: url })
+    });
+    alert('Casting to ' + displayId + '...');
+  } catch(e) {
+    alert('Cast failed: ' + e.message);
+  }
+}
+
+// ─── WebSocket: Listen for display scan updates ───
+var _origWsOnmessage = null;
+
+function init(){connectWS();refreshWifi();renderFilterChips();loadSystemInfo();initP2PHandshake();loadAudioDevices();loadDisplayDevices();loadDisplayGroups();setInterval(loadSystemInfo, 30000);setInterval(loadAudioDevices, 60000);}
+document.getElementById("loginBtn").addEventListener("click",doLogin);
+document.getElementById("loginPassword").addEventListener("keydown",function(e){if(e.key==="Enter")doLogin();});
+</script>
+
+</body>
+</html>

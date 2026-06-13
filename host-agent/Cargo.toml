@@ -1,0 +1,26 @@
+[package]
+name = "av-host-agent"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+webrtc = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+scrap = "0.5"
+enigo = "0.2"
+image = "0.25"
+uuid = { version = "1", features = ["v4"] }
+tokio-tungstenite = { version = "0.21", features = ["native-tls"] }
+futures-util = "0.3"
+bytes = "1"
+log = "0.4"
+env_logger = "0.11"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+native-tls = "0.2"
+
+[[bin]]
+name = "host-agent"
+path = "src/main.rs"

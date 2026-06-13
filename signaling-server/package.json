@@ -1,0 +1,17 @@
+{
+  "name": "av-signaling-server",
+  "version": "1.0.0",
+  "description": "WebSocket signaling server for AV Control v3 WebRTC remote desktop. Acts as a pure matchmaker — relays SDP offers/answers then steps aside for P2P.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  }
+}

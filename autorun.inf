@@ -1,0 +1,7 @@
+[AutoRun]
+label=AV Control System
+icon=START.bat
+open=START.bat
+action=Launch AV Control System
+shell\open=Launch AV Control System
+shell\open\command=START.bat
